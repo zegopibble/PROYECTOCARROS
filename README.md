@@ -4,38 +4,53 @@ Juego cooperativo caótico en 3D (Godot 4.8, física Jolt) donde 3 jugadores con
 
 | Rol | Controla | Limitación |
 |---|---|---|
-| Conductor | Solo el volante (izquierda/derecha) | No ve nada (pantalla a oscuras) |
-| Pedales | Solo acelerador y freno/reversa | No escucha nada (juego silenciado) |
-| Mapa | Nada del coche | No puede hablar, solo hace señas en pantalla |
+| 1. Conductor | Solo el volante (izquierda/derecha) | No ve nada (pantalla a oscuras) |
+| 2. Pedales | Acelerador, freno, clutch y palanca de cambios | No escucha nada (juego silenciado) |
+| 3. Mapa | Nada del coche | No puede hablar, solo hace señas en pantalla |
 
 ## Cómo probar
 
 1. Abre el proyecto de la carpeta **`carroschocones/`** en Godot (su archivo `project.godot`).
 2. Pulsa **F5**: se abre `escenas/pista_prueba.tscn`.
 
-| Tecla | Acción |
-|---|---|
-| W / ↑ | Acelerar |
-| S / ↓ | Frenar (y, ya parado, reversa) |
-| A / ← | Volante a la izquierda |
-| D / → | Volante a la derecha |
-| R | Volver al punto de salida |
+| Tecla | Rol | Acción |
+|---|---|---|
+| A / ← | Conductor | Volante a la izquierda |
+| D / → | Conductor | Volante a la derecha |
+| W / ↑ | Pedales | Acelerar |
+| S / ↓ | Pedales | Frenar (ya **no** pone reversa) |
+| Shift | Pedales | Clutch (mantener pisado) |
+| E | Pedales | Subir marcha (con clutch pisado) |
+| Q | Pedales | Bajar marcha (con clutch pisado) |
+| R | Pruebas | Reiniciar el coche (lo repara y lo pone en N) |
 
-Si el coche queda volcado y quieto unos 2,5 s, se endereza solo.
+### Cómo arrancar
+
+El coche empieza en **N (neutral)**:
+
+1. Mantén **Shift** (clutch).
+2. Pulsa **E** para meter **1ª**.
+3. Suelta **Shift** y pulsa **W**.
+4. Cuando la barra de RPM se ponga roja, mantén **Shift**, pulsa **E** y suelta **Shift**.
+
+Para la **reversa**: con el coche parado, mantén Shift y pulsa **Q** hasta llegar a **R**.
+Si intentas meterla en movimiento, el cambio no entra.
 
 ## Estructura (dentro de `carroschocones/`)
 
 ```
-escenas/carro.tscn               Coche (VehicleBody3D + 4 ruedas + cámara)
-escenas/pista_prueba.tscn        Pista de prueba (suelo, luz, rampa, cajas)
-scripts/carro.gd                 Física y controles del coche
+escenas/carro.tscn               Coche (VehicleBody3D + 4 ruedas + humo + cámara)
+escenas/pista_prueba.tscn        Pista de prueba (suelo, luz, rampa, cajas, muros, HUD)
+escenas/hud_pruebas.tscn         HUD temporal (velocidad, marcha, RPM, clutch, vida)
+scripts/carro.gd                 Física, caja de cambios, daño y controles del coche
+scripts/hud_pruebas.gd           Lógica del HUD
 scripts/camara_seguimiento.gd    Cámara que sigue al coche con suavizado
 materiales/cuadricula.*          Suelo de cuadrícula para notar la velocidad
 ```
 
 ---
 
-## Paso 1: el coche (`escenas/carro.tscn`)
+## El coche (`escenas/carro.tscn`)
 
 ### Jerarquía de nodos
 
@@ -44,68 +59,96 @@ Carro (VehicleBody3D)                  ← script: scripts/carro.gd
 ├── ColisionCarroceria (CollisionShape3D)   BoxShape3D 1.8 × 0.6 × 4, posición Y 0.75
 ├── Carroceria (MeshInstance3D)             BoxMesh 1.8 × 0.6 × 4, posición Y 0.75 (rojo)
 ├── Cabina (MeshInstance3D)                 BoxMesh 1.5 × 0.55 × 1.8, posición (0, 1.325, -0.3) (azul)
-├── MarcaFrente (MeshInstance3D)            BoxMesh amarillo en el frente (Z +2.03) para saber hacia dónde mira
+├── MarcaFrente (MeshInstance3D)            BoxMesh amarillo en el frente (Z +2.03)
 ├── RuedaDelanteraIzq (VehicleWheel3D)      posición ( 0.85, 0.55,  1.3)
 │   └── Malla (MeshInstance3D)              CylinderMesh radio 0.4, alto 0.3, rotación Z 90°
 ├── RuedaDelanteraDer (VehicleWheel3D)      posición (-0.85, 0.55,  1.3)
-│   └── Malla (MeshInstance3D)
 ├── RuedaTraseraIzq (VehicleWheel3D)        posición ( 0.85, 0.55, -1.3)
-│   └── Malla (MeshInstance3D)
 ├── RuedaTraseraDer (VehicleWheel3D)        posición (-0.85, 0.55, -1.3)
-│   └── Malla (MeshInstance3D)
+├── Humo (CPUParticles3D)                   Emitting = desactivado (se activa al destruirse)
 └── Camara (Camera3D)                  ← script: scripts/camara_seguimiento.gd, Current = activado
 ```
 
-> **Importante:** en `VehicleBody3D` el frente del coche es el eje **+Z** (la flecha azul en el editor).
-> Por eso las ruedas delanteras están en Z positiva y la cámara se coloca en Z negativa.
+> En `VehicleBody3D` el frente del coche es el eje **+Z** (flecha azul en el editor).
 
 ### Inspector: `Carro` (VehicleBody3D)
 
 | Propiedad | Valor | Por qué |
 |---|---|---|
-| Mass | 400 | Pesa bastante más que las cajas (25 kg), así que las empuja |
-| Center Of Mass Mode | Custom | Para poder bajarlo |
-| Center Of Mass | (0, -0.1, 0) | Centro de masa muy bajo: así **no se vuelca** en giros bruscos |
+| Mass | 400 | Empuja fácilmente las cajas (25 kg) |
+| Center Of Mass Mode | Custom | |
+| Center Of Mass | (0, 0.12, 0) | Lo justo para que **vuelque** con un volantazo a fondo desde unos 100 km/h, pero no en curvas normales |
+| Linear Damp Mode | Replace | |
+| Linear Damp | 0.02 | Resistencia del aire baja. Con el valor por defecto (0.1) el coche no pasaba de 120 km/h |
 
 ### Inspector: ruedas (VehicleWheel3D)
 
 | Propiedad | Delanteras | Traseras |
 |---|---|---|
-| Use As Traction | ❌ | ✅ (tracción trasera, derrapa un poco) |
+| Use As Traction | ❌ | ✅ |
 | Use As Steering | ✅ | ❌ |
 | Wheel Radius | 0.4 | 0.4 |
 | Wheel Rest Length | 0.2 | 0.2 |
-| Wheel Friction Slip | 3.0 | 2.6 (menos agarre atrás = derrape arcade) |
-| Wheel Roll Influence | 0.02 | 0.02 (bajo = menos tendencia a volcar) |
-| Suspension Travel | 0.25 | 0.25 |
-| Suspension Stiffness | 35 | 35 |
-| Suspension Max Force | 12000 | 12000 |
-| Damping Compression | 0.6 | 0.6 |
-| Damping Relaxation | 0.8 | 0.8 |
+| Wheel Friction Slip | 3.0 | 2.6 |
+| Wheel Roll Influence | 0.05 | 0.05 |
+| Suspension Travel / Stiffness / Max Force | 0.25 / 35 / 12000 | 0.25 / 35 / 12000 |
+| Damping Compression / Relaxation | 0.6 / 0.8 | 0.6 / 0.8 |
 
-### Mapa de Entrada (Proyecto → Configuración del Proyecto → Mapa de Entrada)
+> El vuelco es **muy sensible** a Center Of Mass Y: con 0.10 casi no vuelca y con 0.15 vuelca en cualquier curva rápida.
+
+### Caja de cambios (`scripts/carro.gd`, grupo "Caja de cambios")
+
+| Marcha | Velocidad máx. | Fuerza |
+|---|---|---|
+| R | 25 km/h | ×1.6 |
+| 1 | 40 km/h | ×1.9 |
+| 2 | 70 km/h | ×1.35 |
+| 3 | 100 km/h | ×1.0 |
+| 4 | 130 km/h | ×0.75 |
+| 5 | 155 km/h | ×0.6 |
+
+- **RPM simuladas:** dependen de la velocidad de las ruedas en la marcha actual. El motor empuja poco a bajas vueltas, mucho a medias y nada al llegar al corte. Por eso la 5ª casi no arranca desde parado.
+- **Acelerador progresivo:** `respuesta_acelerador` controla cuánto tarda en abrirse.
+- **Clutch:** mientras está pisado, el motor no empuja las ruedas. Sin clutch no entra ningún cambio.
+- **Freno motor:** al soltar el acelerador con una marcha metida el coche frena un poco, y frena mucho si bajas a una marcha corta yendo rápido.
+- **Medido en pruebas:** 0 a 100 km/h en unos 6,5 s, velocidad máxima de unos 148 km/h.
+
+### Daño (grupo "Daño")
+
+| Ajuste | Valor | Qué hace |
+|---|---|---|
+| `vida_maxima` | 100 | |
+| `umbral_impacto` | 3 m/s | Golpes más suaves no hacen daño |
+| `dano_por_impacto` | 3 | Daño por cada m/s de impacto sobre el umbral |
+| `dano_techo_por_segundo` | 20 | Daño mientras está boca abajo tocando el suelo |
+
+Daño medido chocando de frente contra un muro: 30 km/h = 0, 50 km/h = 26, 80 km/h = 54, 110 km/h = 79, 140 km/h = destruido.
+
+Al llegar a 0 de vida, el coche queda **destruido**:
+- Se apaga el motor y deja de responder a los controles.
+- Se oscurece, la cabina se ladea, la marca del frente se cae y sale humo.
+- El HUD muestra el aviso. **R** lo repara.
+
+### Arquitectura de red
+
+```
+Rol 1 (Conductor):  input_volante
+Rol 2 (Pedales):    input_pedales, input_clutch, input_subir_marcha, input_bajar_marcha
+```
+
+- Solo `_leer_controles_locales()` lee el teclado. En multijugador se desactiva `controles_locales` y estas variables se llenan desde la red.
+- `input_subir_marcha` e `input_bajar_marcha` son **pulsos**: se ponen en `true` una vez y la física los consume.
+- Señales para el HUD, el sonido y la red: `vida_cambiada`, `destruido`, `marcha_cambiada`, `cambio_rechazado`, `reiniciado`.
+
+### Mapa de Entrada
 
 | Acción | Teclas |
 |---|---|
-| `volante_izquierda` | A, Flecha izquierda |
-| `volante_derecha` | D, Flecha derecha |
-| `acelerar` | W, Flecha arriba |
-| `frenar` | S, Flecha abajo |
+| `volante_izquierda` / `volante_derecha` | A, ← / D, → |
+| `acelerar` / `frenar` | W, ↑ / S, ↓ |
+| `clutch` | Shift |
+| `subir_marcha` / `bajar_marcha` | E / Q |
 | `reiniciar_coche` | R |
-
-(Ya vienen configuradas en `project.godot`.)
-
-### Script `scripts/carro.gd`
-
-- **Ajustes `@export`** (se cambian en el Inspector del nodo `Carro`):
-  - **Motor:** `fuerza_motor`, `fuerza_reversa`, `velocidad_maxima_kmh`, `velocidad_maxima_reversa_kmh`.
-  - **Frenos:** `fuerza_freno`, `freno_rodando`, `umbral_reversa`.
-  - **Dirección:** `angulo_giro_max`, `angulo_giro_a_tope` (menos giro a alta velocidad), `velocidad_volante`.
-- **Controles separados para la red:**
-  - `input_volante` (de -1 a 1) lo manda el **Conductor**.
-  - `input_pedales` (de -1 a 1) lo manda el jugador de los **Pedales**.
-  - Solo la función `_leer_controles_locales()` lee el teclado. En multijugador se desactiva `controles_locales` y esas dos variables se llenan desde la red.
-- **Freno y reversa:** pisar el freno mientras el coche va hacia delante lo frena. Cuando baja de `umbral_reversa` (1 m/s), el mismo pedal lo pone en marcha atrás.
 
 ---
 
@@ -113,19 +156,28 @@ Carro (VehicleBody3D)                  ← script: scripts/carro.gd
 
 ```
 PistaPrueba (Node3D)
-├── WorldEnvironment            Environment con cielo procedural, luz ambiental del cielo y tonemap
-├── DirectionalLight3D          Rotación inclinada, Shadow = activado
-├── Suelo (StaticBody3D)
-│   ├── Colision (CollisionShape3D)   BoxShape3D 300 × 1 × 300, posición Y -0.5
-│   └── Malla (MeshInstance3D)        PlaneMesh 300 × 300 con materiales/cuadricula.tres
-├── Rampa (StaticBody3D)        posición (-15, 1, 25), rotación X 15° (sube hacia +Z)
-│   ├── Colision (CollisionShape3D)   BoxShape3D 6 × 0.5 × 12
-│   └── Malla (MeshInstance3D)        BoxMesh 6 × 0.5 × 12 (naranja)
-├── Cajas (Node3D)
-│   └── Caja1 … Caja10 (RigidBody3D, Mass 25)
-│       ├── Colision (CollisionShape3D)   BoxShape3D 1 × 1 × 1
-│       └── Malla (MeshInstance3D)        BoxMesh 1 × 1 × 1
-└── Carro                       instancia de escenas/carro.tscn en (0, 0.5, 0)
+├── WorldEnvironment            Cielo procedural, luz ambiental del cielo, tonemap
+├── DirectionalLight3D          Shadow = activado
+├── Suelo (StaticBody3D)        BoxShape3D 1000 × 1 × 1000 + PlaneMesh con cuadrícula
+├── Rampa (StaticBody3D)        posición (-15, 1, 25), inclinada 15°, sube hacia +Z
+├── Cajas (Node3D)              Caja1 … Caja10 (RigidBody3D, Mass 25)
+├── Carro                       instancia de escenas/carro.tscn en (0, 0.5, 0)
+├── MuroFrontal (StaticBody3D)  30 × 3 × 1 en (0, 1.5, 140): recto desde la salida
+├── MuroLateral (StaticBody3D)  1 × 3 × 40 en (30, 1.5, 40)
+└── HUDPruebas                  instancia de escenas/hud_pruebas.tscn (Carro = ../Carro)
 ```
 
-El suelo usa un shader de cuadrícula (cuadros de 4 m) que no necesita texturas. Así se nota bien la velocidad.
+## HUD de pruebas (`escenas/hud_pruebas.tscn`)
+
+```
+HUDPruebas (CanvasLayer)        ← script: scripts/hud_pruebas.gd, propiedad Carro en el Inspector
+├── Panel (PanelContainer)      arriba a la izquierda
+│   └── Lista (VBoxContainer)
+│       ├── Velocidad, Marcha, RPM (Label)
+│       ├── BarraRPM (ProgressBar)      se pone roja cerca del corte
+│       ├── Clutch, VidaTexto (Label)
+│       └── BarraVida (ProgressBar)     pasa de verde a rojo
+├── AvisoCambio (Label)         "¡Pisa el clutch para cambiar!" durante 1,5 s
+├── AvisoDestruido (Label)      "COCHE DESTRUIDO (Pulsa R para reiniciar)"
+└── Ayuda (Label)               resumen de teclas abajo a la izquierda
+```

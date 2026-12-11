@@ -1,7 +1,8 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=20 format=3]
 
 [ext_resource type="PackedScene" path="res://escenas/carro.tscn" id="1_carro"]
 [ext_resource type="Material" path="res://materiales/cuadricula.tres" id="2_cuadricula"]
+[ext_resource type="PackedScene" path="res://escenas/hud_pruebas.tscn" id="3_hud"]
 
 [sub_resource type="ProceduralSkyMaterial" id="Mat_cielo"]
 sky_top_color = Color(0.35, 0.55, 0.85, 1)
@@ -19,11 +20,11 @@ tonemap_mode = 2
 glow_enabled = true
 
 [sub_resource type="BoxShape3D" id="Forma_suelo"]
-size = Vector3(300, 1, 300)
+size = Vector3(1000, 1, 1000)
 
 [sub_resource type="PlaneMesh" id="Malla_suelo"]
 material = ExtResource("2_cuadricula")
-size = Vector2(300, 300)
+size = Vector2(1000, 1000)
 
 [sub_resource type="BoxShape3D" id="Forma_rampa"]
 size = Vector3(6, 0.5, 12)
@@ -42,6 +43,23 @@ albedo_color = Color(0.6, 0.4, 0.2, 1)
 
 [sub_resource type="BoxMesh" id="Malla_caja"]
 material = SubResource("Mat_caja")
+
+[sub_resource type="BoxShape3D" id="Forma_muro"]
+size = Vector3(30, 3, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_muro"]
+albedo_color = Color(0.75, 0.75, 0.78, 1)
+
+[sub_resource type="BoxMesh" id="Malla_muro"]
+material = SubResource("Mat_muro")
+size = Vector3(30, 3, 1)
+
+[sub_resource type="BoxShape3D" id="Forma_muro_lateral"]
+size = Vector3(1, 3, 40)
+
+[sub_resource type="BoxMesh" id="Malla_muro_lateral"]
+material = SubResource("Mat_muro")
+size = Vector3(1, 3, 40)
 
 [node name="PistaPrueba" type="Node3D"]
 
@@ -174,3 +192,24 @@ mesh = SubResource("Malla_caja")
 
 [node name="Carro" parent="." instance=ExtResource("1_carro")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, 0)
+
+[node name="MuroFrontal" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.5, 140)
+
+[node name="Colision" type="CollisionShape3D" parent="MuroFrontal"]
+shape = SubResource("Forma_muro")
+
+[node name="Malla" type="MeshInstance3D" parent="MuroFrontal"]
+mesh = SubResource("Malla_muro")
+
+[node name="MuroLateral" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 30, 1.5, 40)
+
+[node name="Colision" type="CollisionShape3D" parent="MuroLateral"]
+shape = SubResource("Forma_muro_lateral")
+
+[node name="Malla" type="MeshInstance3D" parent="MuroLateral"]
+mesh = SubResource("Malla_muro_lateral")
+
+[node name="HUDPruebas" parent="." node_paths=PackedStringArray("carro") instance=ExtResource("3_hud")]
+carro = NodePath("../Carro")
