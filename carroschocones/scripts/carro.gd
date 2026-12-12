@@ -1,184 +1,399 @@
 extends VehicleBody3D
 ## Coche principal de "¡Tres Monos al Volante!".
 ##
-## Manejo estilo arcade: acelera rápido, gira con ganas y derrapa un poco.
-## La lectura de controles está separada de la física para que, más adelante,
-## [member input_volante] lo mande el Conductor y [member input_pedales] lo mande
-## el jugador de los Pedales a través de la red.
+## Manejo arcade-mecánico: caja de cambios manual con clutch, motor con RPM
+## simuladas, vuelcos posibles y sistema de daño.
+##
+## ARQUITECTURA MULTIJUGADOR
+## Las entradas están separadas por rol. Cada rol solo escribe SUS variables:
+##   - Rol 1, El Conductor .......... input_volante
+##   - Rol 2, El de los Pedales ..... input_pedales, input_clutch,
+##                                    input_subir_marcha, input_bajar_marcha
+## La física solo LEE esas variables. Hoy las llena el teclado local
+## (_leer_controles_locales); en red se desactiva controles_locales y las
+## llena el código de red con lo que manda cada jugador.
 ##
 ## Dirección "hacia delante" del coche: eje +Z local (convención de VehicleBody3D).
 
 # ---------------------------------------------------------------------------
-# AJUSTES (se pueden cambiar en el Inspector sin tocar el código)
+# SEÑALES (para el HUD, el sonido y, más adelante, la red)
+# ---------------------------------------------------------------------------
+
+signal vida_cambiada(vida_actual: float, vida_maxima: float)
+signal destruido
+signal marcha_cambiada(marcha: int)
+## Se emite cuando un cambio de marcha no entra (motivo = texto para el HUD).
+signal cambio_rechazado(motivo: String)
+signal reiniciado
+
+# ---------------------------------------------------------------------------
+# CONSTANTES
+# ---------------------------------------------------------------------------
+
+const MARCHA_REVERSA := -1
+const MARCHA_NEUTRAL := 0
+const MARCHA_MAXIMA := 5
+
+# ---------------------------------------------------------------------------
+# AJUSTES (se cambian en el Inspector sin tocar el código)
 # ---------------------------------------------------------------------------
 
 @export_group("Motor")
-## Fuerza que aplica cada rueda con tracción al acelerar.
-@export var fuerza_motor: float = 1400.0
-## Fuerza del motor al ir en reversa (más débil que hacia delante).
-@export var fuerza_reversa: float = 900.0
-## Velocidad máxima hacia delante, en km/h.
-@export var velocidad_maxima_kmh: float = 90.0
-## Velocidad máxima en reversa, en km/h.
-@export var velocidad_maxima_reversa_kmh: float = 25.0
+## Fuerza base del motor por cada rueda con tracción. Cada marcha la multiplica.
+@export var fuerza_motor: float = 1300.0
+## RPM del motor al ralentí (sin acelerar).
+@export var rpm_ralenti: float = 900.0
+## RPM máximas: al llegar aquí actúa el corte de inyección (no acelera más).
+@export var rpm_maxima: float = 7000.0
+## Qué tan rápido se abre/cierra el acelerador (por segundo). Más bajo = más progresivo.
+@export var respuesta_acelerador: float = 2.5
+## Freno que hace el motor al soltar el acelerador con una marcha metida.
+@export var freno_motor: float = 3.0
+
+@export_group("Caja de cambios")
+## Velocidad máxima de cada marcha, en km/h. Índice 0 = Reversa, 1..5 = marchas.
+@export var velocidades_marcha_kmh: Array[float] = [25.0, 40.0, 70.0, 100.0, 130.0, 155.0]
+## Multiplicador de fuerza de cada marcha. Índice 0 = Reversa, 1..5 = marchas.
+## Las marchas cortas empujan mucho; las largas corren mucho pero empujan poco.
+@export var fuerzas_marcha: Array[float] = [1.6, 1.9, 1.35, 1.0, 0.75, 0.6]
+## Cuánto hay que pisar el clutch (0..1) para que entre un cambio.
+@export var clutch_minimo_para_cambiar: float = 0.8
+## Solo se puede meter reversa por debajo de esta velocidad (km/h).
+@export var velocidad_max_para_reversa_kmh: float = 3.0
 
 @export_group("Frenos")
-## Fuerza de frenado cuando el jugador pisa el freno.
+## Fuerza de frenado con el freno a fondo.
 @export var fuerza_freno: float = 25.0
-## Freno suave que se aplica cuando nadie pisa nada (el coche se va parando solo).
-@export var freno_rodando: float = 1.5
-## Por debajo de esta velocidad (m/s), pisar el freno pasa a ser marcha atrás.
-@export var umbral_reversa: float = 1.0
+## Freno suave que siempre está (rozamiento al rodar).
+@export var freno_rodando: float = 1.0
 
 @export_group("Dirección")
 ## Ángulo máximo de giro de las ruedas delanteras, en grados.
 @export var angulo_giro_max: float = 32.0
-## Ángulo de giro que queda a velocidad máxima (menos giro = más estable).
-@export var angulo_giro_a_tope: float = 12.0
-## Qué tan rápido gira el volante hacia la posición pedida (más alto = más brusco).
+## Ángulo de giro que queda a alta velocidad.
+@export var angulo_giro_a_tope: float = 16.0
+## Velocidad (km/h) a la que el giro ya está reducido a angulo_giro_a_tope.
+@export var velocidad_giro_reducido_kmh: float = 110.0
+## Qué tan rápido gira el volante hacia la posición pedida.
 @export var velocidad_volante: float = 6.0
 
-@export_group("Estabilidad")
-## Si el coche pasa este tiempo (s) volcado, se endereza solo.
-@export var tiempo_para_enderezar: float = 2.5
+@export_group("Daño")
+@export var vida_maxima: float = 100.0
+## Cambio brusco de velocidad (m/s en un solo paso de física) a partir del cual
+## un golpe hace daño. Frenar o acelerar normal nunca llega a esto.
+@export var umbral_impacto: float = 3.0
+## Daño por cada m/s de impacto por encima del umbral.
+@export var dano_por_impacto: float = 3.0
+## Daño por segundo mientras el coche está apoyado sobre el techo.
+@export var dano_techo_por_segundo: float = 20.0
+
+@export_group("Red")
 ## Si está activado, este coche lee el teclado local.
-## En multijugador se desactiva y los valores llegan por red.
+## En multijugador se desactiva y las entradas llegan por red.
 @export var controles_locales: bool = true
 
 # ---------------------------------------------------------------------------
-# ENTRADAS (lo que en el futuro se sincronizará por red)
+# ENTRADAS (lo que se sincronizará por red)
 # ---------------------------------------------------------------------------
 
+# --- Rol 1: El Conductor ---
 ## Volante: -1 = todo a la izquierda, 0 = recto, 1 = todo a la derecha.
-## Lo controlará el jugador "Conductor".
 var input_volante: float = 0.0
-## Pedales: 1 = acelerador a fondo, 0 = nada, -1 = freno/reversa a fondo.
-## Lo controlará el jugador "Pedales".
+
+# --- Rol 2: El de los Pedales ---
+## Pedales: 1 = acelerador a fondo, 0 = nada, -1 = freno a fondo.
 var input_pedales: float = 0.0
+## Clutch: 0 = suelto, 1 = pisado a fondo.
+var input_clutch: float = 0.0
+## Pulsos de cambio: se ponen en true UNA vez y la física los consume.
+var input_subir_marcha: bool = false
+var input_bajar_marcha: bool = false
 
 # ---------------------------------------------------------------------------
-# ESTADO INTERNO
+# ESTADO (también lo leerán el HUD y la red)
 # ---------------------------------------------------------------------------
 
-var _tiempo_volcado: float = 0.0
+## Marcha actual: -1 = R, 0 = N, 1..5.
+var marcha: int = MARCHA_NEUTRAL
+## RPM simuladas del motor (para el HUD y, más adelante, el sonido).
+var rpm_actual: float = 0.0
+var vida_actual: float = 0.0
+var esta_destruido: bool = false
+
+# ---------------------------------------------------------------------------
+# INTERNO
+# ---------------------------------------------------------------------------
+
+var _acelerador: float = 0.0  # acelerador suavizado (0..1)
+var _velocidad_anterior: Vector3 = Vector3.ZERO
 var _transform_inicial: Transform3D
+var _material_quemado: StandardMaterial3D
+var _transforms_piezas: Dictionary = {}  # pieza -> Transform3D original
+
+@onready var _cabina: Node3D = $Cabina
+@onready var _marca_frente: Node3D = $MarcaFrente
+@onready var _humo: CPUParticles3D = $Humo
 
 
 func _ready() -> void:
 	_transform_inicial = global_transform
+	rpm_actual = rpm_ralenti
+	vida_actual = vida_maxima
+
+	# Necesario para saber si la carrocería está tocando algo (daño).
+	contact_monitor = true
+	max_contacts_reported = 8
+
+	# Material oscuro para cuando el coche quede destruido.
+	_material_quemado = StandardMaterial3D.new()
+	_material_quemado.albedo_color = Color(0.08, 0.07, 0.06)
+	_material_quemado.roughness = 1.0
+
+	for pieza in [_cabina, _marca_frente]:
+		_transforms_piezas[pieza] = pieza.transform
 
 
 func _physics_process(delta: float) -> void:
 	if controles_locales:
 		_leer_controles_locales()
 
-	_aplicar_direccion(delta)
-	_aplicar_pedales()
-	_revisar_volcadura(delta)
+	if esta_destruido:
+		# Destruido: ignora todas las entradas, motor apagado.
+		input_subir_marcha = false
+		input_bajar_marcha = false
+		engine_force = 0.0
+		brake = freno_rodando * 3.0
+		steering = move_toward(steering, 0.0, delta)
+		rpm_actual = move_toward(rpm_actual, 0.0, 4000.0 * delta)
+	else:
+		_procesar_cambios()
+		_aplicar_direccion(delta)
+		_aplicar_motor_y_frenos(delta)
 
+	_revisar_dano(delta)
+
+
+# ---------------------------------------------------------------------------
+# CONTROLES
+# ---------------------------------------------------------------------------
 
 ## Lee el teclado y llena las variables de entrada.
-## Es la ÚNICA función que toca el Input: para jugar en red basta con
-## desactivar [member controles_locales] y escribir input_volante / input_pedales
-## desde el código de red.
+## Es la ÚNICA función que toca el Input.
 func _leer_controles_locales() -> void:
-	# get_axis devuelve un valor entre -1 y 1 según las teclas pulsadas.
+	# Rol 1: El Conductor
 	input_volante = Input.get_axis("volante_izquierda", "volante_derecha")
-	input_pedales = Input.get_axis("frenar", "acelerar")
 
+	# Rol 2: El de los Pedales
+	input_pedales = Input.get_axis("frenar", "acelerar")
+	input_clutch = Input.get_action_strength("clutch")
+	if Input.is_action_just_pressed("subir_marcha"):
+		input_subir_marcha = true
+	if Input.is_action_just_pressed("bajar_marcha"):
+		input_bajar_marcha = true
+
+	# Tecla de pruebas (no pertenece a ningún rol).
 	if Input.is_action_just_pressed("reiniciar_coche"):
 		reiniciar()
 
 
+# ---------------------------------------------------------------------------
+# CAJA DE CAMBIOS
+# ---------------------------------------------------------------------------
+
+func _procesar_cambios() -> void:
+	if input_subir_marcha:
+		_intentar_cambio(marcha + 1)
+	if input_bajar_marcha:
+		_intentar_cambio(marcha - 1)
+	# Los pulsos se consumen siempre, entren o no.
+	input_subir_marcha = false
+	input_bajar_marcha = false
+
+
+func _intentar_cambio(nueva_marcha: int) -> void:
+	nueva_marcha = clampi(nueva_marcha, MARCHA_REVERSA, MARCHA_MAXIMA)
+	if nueva_marcha == marcha:
+		return
+
+	if input_clutch < clutch_minimo_para_cambiar:
+		cambio_rechazado.emit("¡Pisa el clutch para cambiar!")
+		return
+
+	if nueva_marcha == MARCHA_REVERSA and obtener_velocidad_frontal() * 3.6 > velocidad_max_para_reversa_kmh:
+		cambio_rechazado.emit("¡CRRRK! Detén el coche para meter reversa")
+		return
+
+	marcha = nueva_marcha
+	marcha_cambiada.emit(marcha)
+
+
+## Texto de la marcha para el HUD: "R", "N" o "1".."5".
+func obtener_nombre_marcha() -> String:
+	if marcha == MARCHA_REVERSA:
+		return "R"
+	if marcha == MARCHA_NEUTRAL:
+		return "N"
+	return str(marcha)
+
+
+# ---------------------------------------------------------------------------
+# MOTOR, FRENOS Y DIRECCIÓN
+# ---------------------------------------------------------------------------
+
 ## Gira las ruedas delanteras suavemente hacia el ángulo pedido.
 func _aplicar_direccion(delta: float) -> void:
-	# A más velocidad, menos ángulo de giro: así no se vuelca en cada curva.
-	var proporcion_velocidad := clampf(absf(obtener_velocidad_frontal()) / _kmh_a_ms(velocidad_maxima_kmh), 0.0, 1.0)
-	var angulo_max := lerpf(angulo_giro_max, angulo_giro_a_tope, proporcion_velocidad)
-
-	# En VehicleBody3D, "steering" positivo gira a la IZQUIERDA,
-	# por eso se invierte el signo del volante.
+	var proporcion := clampf(absf(obtener_velocidad_kmh()) / velocidad_giro_reducido_kmh, 0.0, 1.0)
+	var angulo_max := lerpf(angulo_giro_max, angulo_giro_a_tope, proporcion)
+	# En VehicleBody3D, "steering" positivo gira a la IZQUIERDA.
 	var objetivo := deg_to_rad(-input_volante * angulo_max)
 	steering = move_toward(steering, objetivo, velocidad_volante * delta)
 
 
-## Convierte el valor de los pedales en fuerza de motor o de freno.
-func _aplicar_pedales() -> void:
-	var velocidad := obtener_velocidad_frontal()
+func _aplicar_motor_y_frenos(delta: float) -> void:
+	var pedal_acelerador := maxf(input_pedales, 0.0)
+	var pedal_freno := maxf(-input_pedales, 0.0)
 
-	if input_pedales > 0.0:
-		# --- ACELERAR ---
-		brake = 0.0
-		if velocidad < _kmh_a_ms(velocidad_maxima_kmh):
-			engine_force = fuerza_motor * input_pedales
+	# El acelerador se abre poco a poco: la potencia llega progresiva.
+	_acelerador = move_toward(_acelerador, pedal_acelerador, respuesta_acelerador * delta)
+
+	# Cuánto está conectado el motor a las ruedas (0 = clutch a fondo o neutral).
+	var conexion := 1.0 - clampf(input_clutch, 0.0, 1.0)
+	if marcha == MARCHA_NEUTRAL:
+		conexion = 0.0
+
+	var fuerza := 0.0
+	var freno_total := freno_rodando + fuerza_freno * pedal_freno
+	var rpm_objetivo := rpm_ralenti + _acelerador * (rpm_maxima - rpm_ralenti)  # motor en vacío
+
+	if marcha != MARCHA_NEUTRAL:
+		var indice := _indice_marcha()
+		var velocidad_max_marcha := velocidades_marcha_kmh[indice] / 3.6
+		# Proporción de RPM según la velocidad de las ruedas en esta marcha
+		# (0 = parado, 1 = tope de la marcha, >1 = pasado de vueltas).
+		var proporcion_rpm := absf(obtener_velocidad_frontal()) / velocidad_max_marcha
+
+		if conexion > 0.5:
+			# Con el clutch soltado, las RPM las marcan las ruedas.
+			rpm_objetivo = maxf(rpm_ralenti, proporcion_rpm * rpm_maxima)
+
+		if proporcion_rpm < 1.0:
+			fuerza = fuerza_motor * fuerzas_marcha[indice] * _curva_de_par(proporcion_rpm) * _acelerador * conexion
 		else:
-			engine_force = 0.0
+			# Pasado de vueltas (por ejemplo, bajar a 1ª yendo rápido): el motor frena.
+			freno_total += freno_motor * (proporcion_rpm - 1.0) * 10.0 * conexion
 
-	elif input_pedales < 0.0:
-		# --- FRENAR o REVERSA ---
-		if velocidad > umbral_reversa:
-			# Todavía va hacia delante: frena.
-			engine_force = 0.0
-			brake = fuerza_freno * -input_pedales
-		else:
-			# Ya casi está parado (o ya va hacia atrás): marcha atrás.
-			brake = 0.0
-			if velocidad > -_kmh_a_ms(velocidad_maxima_reversa_kmh):
-				engine_force = -fuerza_reversa * -input_pedales
-			else:
-				engine_force = 0.0
+		# Freno motor al soltar el acelerador (más fuerte en marchas cortas).
+		freno_total += freno_motor * fuerzas_marcha[indice] * (1.0 - _acelerador) * conexion
 
-	else:
-		# --- SIN PEDALES: se va frenando solo ---
-		engine_force = 0.0
-		brake = freno_rodando
+		if marcha == MARCHA_REVERSA:
+			fuerza = -fuerza
+
+	engine_force = fuerza
+	brake = freno_total
+	rpm_actual = lerpf(rpm_actual, rpm_objetivo, 1.0 - exp(-8.0 * delta))
 
 
-## Si el coche queda volcado un rato, lo endereza en el mismo sitio.
-func _revisar_volcadura(delta: float) -> void:
-	# El eje Y local apunta hacia arriba cuando el coche está derecho.
-	var volcado := global_transform.basis.y.dot(Vector3.UP) < 0.3
-	if volcado and linear_velocity.length() < 2.0:
-		_tiempo_volcado += delta
-		if _tiempo_volcado >= tiempo_para_enderezar:
-			enderezar()
-	else:
-		_tiempo_volcado = 0.0
+## Curva de par simplificada del motor según la proporción de RPM (0..1).
+## Empuja poco a bajas vueltas, mucho a medias y se cae cerca del corte.
+func _curva_de_par(proporcion_rpm: float) -> float:
+	if proporcion_rpm < 0.85:
+		return 0.3 + 0.7 * smoothstep(0.0, 0.6, proporcion_rpm)
+	return lerpf(1.0, 0.0, (proporcion_rpm - 0.85) / 0.15)
 
 
-## Velocidad hacia delante en m/s (negativa si va en reversa).
+func _indice_marcha() -> int:
+	# Reversa usa el índice 0 de las tablas; las marchas 1..5 usan su número.
+	return 0 if marcha == MARCHA_REVERSA else marcha
+
+
+# ---------------------------------------------------------------------------
+# DAÑO Y DESTRUCCIÓN
+# ---------------------------------------------------------------------------
+
+func _revisar_dano(delta: float) -> void:
+	var tocando_algo := get_contact_count() > 0
+
+	# 1) Golpes: un cambio de velocidad muy brusco mientras la carrocería toca algo.
+	var cambio_velocidad := (linear_velocity - _velocidad_anterior).length()
+	if tocando_algo and cambio_velocidad > umbral_impacto:
+		recibir_dano((cambio_velocidad - umbral_impacto) * dano_por_impacto)
+	_velocidad_anterior = linear_velocity
+
+	# 2) Volcado sobre el techo: daño continuo.
+	var boca_abajo := global_transform.basis.y.dot(Vector3.UP) < -0.5
+	if boca_abajo and tocando_algo:
+		recibir_dano(dano_techo_por_segundo * delta)
+
+
+func recibir_dano(cantidad: float) -> void:
+	if esta_destruido or cantidad <= 0.0:
+		return
+	vida_actual = maxf(vida_actual - cantidad, 0.0)
+	vida_cambiada.emit(vida_actual, vida_maxima)
+	if vida_actual <= 0.0:
+		_destruir()
+
+
+func _destruir() -> void:
+	esta_destruido = true
+	marcha = MARCHA_NEUTRAL
+	engine_force = 0.0
+
+	# Cambio visual: todo se oscurece y las piezas se desprenden un poco.
+	for malla in _obtener_mallas():
+		malla.material_override = _material_quemado
+	_cabina.transform = _transforms_piezas[_cabina] \
+		* Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(18)).rotated(Vector3.RIGHT, deg_to_rad(-10)), Vector3(0.15, -0.12, 0))
+	_marca_frente.transform = _transforms_piezas[_marca_frente] \
+		* Transform3D(Basis(Vector3.RIGHT, deg_to_rad(70)), Vector3(0, -0.35, 0.1))
+	_humo.emitting = true
+
+	destruido.emit()
+
+
+func _restaurar_aspecto() -> void:
+	for malla in _obtener_mallas():
+		malla.material_override = null
+	for pieza in _transforms_piezas:
+		pieza.transform = _transforms_piezas[pieza]
+	_humo.emitting = false
+
+
+func _obtener_mallas() -> Array[MeshInstance3D]:
+	var mallas: Array[MeshInstance3D] = []
+	for nodo in find_children("*", "MeshInstance3D", true, false):
+		mallas.append(nodo)
+	return mallas
+
+
+# ---------------------------------------------------------------------------
+# UTILIDADES
+# ---------------------------------------------------------------------------
+
+## Velocidad hacia delante en m/s (negativa si va hacia atrás).
 func obtener_velocidad_frontal() -> float:
 	return linear_velocity.dot(global_transform.basis.z)
 
 
-## Velocidad actual en km/h (útil para el HUD más adelante).
+## Velocidad actual en km/h.
 func obtener_velocidad_kmh() -> float:
 	return obtener_velocidad_frontal() * 3.6
 
 
-## Pone el coche derecho donde está, mirando hacia donde miraba.
-func enderezar() -> void:
-	var adelante := global_transform.basis.z
-	adelante.y = 0.0
-	if adelante.length() < 0.1:
-		adelante = Vector3.FORWARD
-	var nueva_posicion := global_position + Vector3.UP * 1.5
-	_teletransportar(Transform3D(Basis.looking_at(-adelante.normalized(), Vector3.UP), nueva_posicion))
-
-
-## Devuelve el coche al punto de salida.
+## Devuelve el coche al punto de salida, reparado y en neutral.
 func reiniciar() -> void:
-	_teletransportar(_transform_inicial)
-
-
-func _teletransportar(nuevo_transform: Transform3D) -> void:
-	global_transform = nuevo_transform
+	global_transform = _transform_inicial
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+	_velocidad_anterior = Vector3.ZERO
 	steering = 0.0
 	engine_force = 0.0
-	_tiempo_volcado = 0.0
-
-
-func _kmh_a_ms(kmh: float) -> float:
-	return kmh / 3.6
+	_acelerador = 0.0
+	marcha = MARCHA_NEUTRAL
+	rpm_actual = rpm_ralenti
+	vida_actual = vida_maxima
+	esta_destruido = false
+	_restaurar_aspecto()
+	vida_cambiada.emit(vida_actual, vida_maxima)
+	marcha_cambiada.emit(marcha)
+	reiniciado.emit()
