@@ -1,0 +1,24 @@
+Personaje [Node3D]  path=/root/Inspeccion/Personaje
+  Armature [Node3D]  path=/root/Inspeccion/Personaje/Armature
+    Skeleton3D [Skeleton3D]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D
+      Cabeza_2 [BoneAttachment3D] hueso=Cabeza_2  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Cabeza_2
+        Socket_Cara [Node3D]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Cabeza_2/Socket_Cara
+        Socket_Sombrero [Node3D]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Cabeza_2/Socket_Sombrero
+      Pecho [BoneAttachment3D] hueso=Pecho  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Pecho
+        Socket_Torso [Node3D]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Pecho/Socket_Torso
+      Cadera [BoneAttachment3D] hueso=Cadera  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Cadera
+        Socket_Cola [Node3D]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Cadera/Socket_Cola
+      Boca [MeshInstance3D] mats=["Boca_Interior", "Lengua"]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Boca
+      Brazos_Manos [MeshInstance3D] mats=["Skin_Primario", "Skin_Patas"]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Brazos_Manos
+      Cabeza [MeshInstance3D] mats=["Skin_Primario", "Skin_Secundario", "Skin_Hocico", "Skin_Antifaz", "Skin_Nariz"]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Cabeza
+      Cola_Mapache [MeshInstance3D] mats=["Skin_Cola_A", "Skin_Cola_B"]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Cola_Mapache
+      Ojos [MeshInstance3D] mats=["Ojo_Blanco", "Ojo_Pupila"]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Ojos
+      Orejas_Mapache [MeshInstance3D] mats=["Skin_Primario", "Skin_Oreja_Interior", "Skin_Hocico", "Skin_Antifaz"]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Orejas_Mapache
+      Orejas_Mono [MeshInstance3D] mats=["Skin_Primario", "Skin_Oreja_Interior"]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Orejas_Mono
+      Rol_Audifonos [MeshInstance3D] mats=["Rol_Audifono", "Rol_Audifono_Acento"]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Rol_Audifonos
+      Rol_CintaBoca [MeshInstance3D] mats=["Rol_Cinta"]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Rol_CintaBoca
+      Rol_VendaOjos [MeshInstance3D] mats=["Rol_Tela"]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Rol_VendaOjos
+      Torso_Piernas [MeshInstance3D] mats=["Skin_Primario", "Skin_Secundario", "Skin_Patas"]  path=/root/Inspeccion/Personaje/Armature/Skeleton3D/Torso_Piernas
+  AnimationPlayer [AnimationPlayer]  path=/root/Inspeccion/Personaje/AnimationPlayer
+ANIMACIONES: ["Conduciendo", "Idle_Sentado", "Navegante", "Panico"]
+HUESOS: ["Raiz", "Cadera", "Cola_1", "Cola_2", "Columna", "Pecho", "Brazo_Sup_L", "Brazo_Inf_L", "Mano_L", "Dedos_L", "Brazo_Sup_R", "Brazo_Inf_R", "Mano_R", "Dedos_R", "Cuello", "Cabeza_2", "Pierna_Sup_L", "Pierna_Inf_L", "Pie_L", "Pierna_Sup_R", "Pierna_Inf_R", "Pie_R"]

@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="SkinData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/personajes/skin_data.gd" id="1_skin"]
+
+[resource]
+script = ExtResource("1_skin")
+nombre = "Mapache"
+especie = "mapache"
+colores = {
+"Boca_Interior": Color(0.25, 0.04, 0.06, 1),
+"Lengua": Color(0.95, 0.42, 0.5, 1),
+"Ojo_Blanco": Color(0.98, 0.98, 0.98, 1),
+"Ojo_Pupila": Color(0.03, 0.03, 0.04, 1),
+"Skin_Antifaz": Color(0.04, 0.04, 0.05, 1),
+"Skin_Cola_A": Color(0.06, 0.06, 0.07, 1),
+"Skin_Cola_B": Color(0.55, 0.56, 0.58, 1),
+"Skin_Hocico": Color(0.96, 0.96, 0.94, 1),
+"Skin_Nariz": Color(0.02, 0.02, 0.02, 1),
+"Skin_Oreja_Interior": Color(0.9, 0.88, 0.86, 1),
+"Skin_Patas": Color(0.14, 0.14, 0.16, 1),
+"Skin_Primario": Color(0.23, 0.24, 0.26, 1),
+"Skin_Secundario": Color(0.66, 0.67, 0.69, 1)
+}
+ranuras_peludas = PackedStringArray("Skin_Primario", "Skin_Secundario", "Skin_Patas", "Skin_Cola_A", "Skin_Cola_B", "Skin_Hocico")
+intensidad_pelaje = 0.55
+mallas_visibles = PackedStringArray("Orejas_Mapache", "Cola_Mapache")
+mallas_ocultas = PackedStringArray("Orejas_Mono")

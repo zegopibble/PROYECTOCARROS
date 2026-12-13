@@ -1,10 +1,11 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/carro.gd" id="1_carro"]
 [ext_resource type="PackedScene" path="res://modelos/camioneta.glb" id="2_modelo"]
 [ext_resource type="Script" path="res://scripts/danos_camioneta.gd" id="3_danos"]
 [ext_resource type="Script" path="res://scripts/camara_seguimiento.gd" id="4_camara"]
 [ext_resource type="Script" path="res://scripts/camara_libre.gd" id="5_libre"]
+[ext_resource type="Script" path="res://scripts/personajes/tripulacion.gd" id="6_tripulacion"]
 
 [node name="Camioneta" type="VehicleBody3D"]
 mass = 1200.0
@@ -38,3 +39,6 @@ altura_mirada = 1.4
 [node name="CamaraLibre" type="Camera3D" parent="."]
 fov = 60.0
 script = ExtResource("5_libre")
+
+[node name="Tripulacion" type="Node3D" parent="."]
+script = ExtResource("6_tripulacion")

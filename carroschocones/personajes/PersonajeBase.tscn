@@ -1,0 +1,11 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/personajes/character_skin_controller.gd" id="1_ctrl"]
+[ext_resource type="PackedScene" path="res://personajes/personaje_base.glb" id="2_modelo"]
+[ext_resource type="Resource" path="res://personajes/skins/skin_mapache.tres" id="3_mapache"]
+
+[node name="PersonajeBase" type="Node3D"]
+script = ExtResource("1_ctrl")
+skin = ExtResource("3_mapache")
+
+[node name="Modelo" parent="." instance=ExtResource("2_modelo")]

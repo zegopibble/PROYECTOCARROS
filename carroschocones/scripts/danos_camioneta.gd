@@ -18,13 +18,15 @@ signal tornillo_salto
 signal pieza_desprendida(tipo: String, nombre: String)
 signal pieza_danada(tipo: String, nombre: String, estado: String)
 signal parabrisas_agrietado(nivel: int)
+signal vidrio_agrietado(nombre: String, nivel: int)
+signal vidrio_roto(nombre: String)
 signal parabrisas_roto
 signal bocina_tocada
 signal senal_cambiada(alzada: bool)
 signal camara_cambiada(nombre: String)
 signal abollado(nombre: String, profundidad: float, vertices: int, punto_local: Vector3)
 
-enum Estado { INTACTA, COLGANDO, ABIERTA, SUELTA }
+enum Estado { INTACTA, COLGANDO, ABIERTA, SUELTA, AGRIETADA }
 
 ## Valores por defecto si el .glb no trae las Custom Properties de Blender.
 const DEFECTOS := {
@@ -33,6 +35,7 @@ const DEFECTOS := {
 	"retrovisor": {"masa_kg": 1.5, "umbral_ms": 2.0, "fragilidad": 1.6},
 	"parachoques": {"masa_kg": 18.0, "umbral_ms": 3.5, "fragilidad": 1.0},
 	"parabrisas": {"masa_kg": 8.0, "umbral_ms": 2.5, "fragilidad": 0.0, "umbral_romper_ms": 7.0},
+	"ventana": {"masa_kg": 3.0, "umbral_ms": 2.0, "fragilidad": 1.2, "umbral_romper_ms": 5.5},
 	"capo": {"masa_kg": 20.0, "umbral_ms": 4.0, "fragilidad": 0.9},
 	"puerta_trasera": {"masa_kg": 15.0, "umbral_ms": 4.0, "fragilidad": 1.0},
 }
@@ -91,11 +94,16 @@ const DEFECTOS := {
 @export_group("Estilo")
 @export var estilo_toon := true
 @export var shader_contorno: Shader = preload("res://materiales/contorno.gdshader")
+@export var shader_vidrio: Shader = preload("res://materiales/vidrio.gdshader")
+@export_group("Vidrios")
+## Fragmentos por metro cuadrado de vidrio roto.
+@export var fragmentos_por_m2 := 45.0
+## Segundos que duran los fragmentos en el suelo.
+@export var vida_fragmentos := 6.0
 
 var fase := 0
 var intensidad_temblor := 0.0
 var senal_alzada := false
-var nivel_grietas := 0
 
 var vehiculo: VehicleBody3D
 var piezas := {}            # Node3D -> Dictionary
@@ -117,6 +125,11 @@ var _sueltos: Array[Node] = []   # cuerpos/fragmentos creados (se borran al rein
 var _camaras: Array[Camera3D] = []
 var _camara_actual := 0
 var _listo := false
+var _mat_vidrio: ShaderMaterial
+var _mat_espejo: StandardMaterial3D
+var _mat_fragmento: ShaderMaterial
+var _mallas_fragmento: Array[ArrayMesh] = []
+var _formas_fragmento: Array[ConvexPolygonShape3D] = []
 var _deformables := {}    # MeshInstance3D -> {mesh, originales, actuales, tipos, materiales}
 var _t_ultima_abolladura := -10.0
 var _fuerza_ventana := 0.0    # fuerza acumulada del choque en curso
@@ -134,7 +147,6 @@ var n_retrovisor_int: Node3D
 var n_bocina_pera: Node3D
 var n_palanca: Node3D
 var n_parabrisas: Node3D
-var n_grietas: Array[Node3D] = []
 
 
 # ================================================================= arranque
@@ -156,6 +168,7 @@ func _montar() -> void:
 	_buscar_nodos()
 	_crear_ruedas()
 	_registrar_piezas()
+	_preparar_vidrios()
 	_ajustar_faros()
 	_preparar_deformacion()
 	_crear_efectos()
@@ -218,11 +231,6 @@ func _buscar_nodos() -> void:
 	n_bocina_pera = _n("Bocina_Pera")
 	n_palanca = _n("Palanca_Senas")
 	n_parabrisas = _n("DET_Parabrisas")
-	for g in ["Parabrisas_Grietas_1", "Parabrisas_Grietas_2"]:
-		var n := _n(g)
-		if n:
-			n.visible = false
-			n_grietas.append(n)
 	for n in [n_volante, n_pedal_acel, n_pedal_freno, n_resorte_acel, n_resorte_freno,
 			n_aguja_vel, n_aguja_mano, n_aguja_brujula, n_retrovisor_int, n_bocina_pera, n_palanca]:
 		_guardar_base(n)
@@ -292,6 +300,8 @@ func _registrar_piezas() -> void:
 			"body": null,
 			"joint": null,
 			"luz": _primera_luz(p) if tipo == "faro" else null,
+			"grietas": _grietas_de(p),
+			"nivel": 0,
 		}
 
 
@@ -316,6 +326,15 @@ func _ajustar_faros() -> void:
 				var m := malla.surface_get_material(s) as BaseMaterial3D
 				if m and m.emission_enabled:
 					m.emission_energy_multiplier = brillo_lentes
+
+
+## Mallas de grietas (hijas del vidrio, ocultas hasta el primer golpe), en orden 1, 2...
+func _grietas_de(p: Node3D) -> Array:
+	var lista := p.find_children("*Grietas*", "Node3D", true, false)
+	lista.sort_custom(func(a, b): return String(a.name) < String(b.name))
+	for g in lista:
+		(g as Node3D).visible = false
+	return lista
 
 
 func _primera_luz(p: Node) -> Light3D:
@@ -472,15 +491,20 @@ func _detectar_impactos() -> void:
 	var normal := Vector3.ZERO
 	var encontrado := false
 	var estado := PhysicsServer3D.body_get_direct_state(vehiculo.get_rid())
-	if estado:
-		var mejor := -1.0
+	if estado and estado.get_contact_count() > 0:
+		# promedio de todos los contactos pesado por su impulso: en un golpe de
+		# costado contra un muro da el centro del costado, no una esquina
+		var suma_imp := 0.0
+		var suma_pos := Vector3.ZERO
+		var suma_nor := Vector3.ZERO
 		for i in estado.get_contact_count():
-			var imp := estado.get_contact_impulse(i).length()
-			if imp > mejor:
-				mejor = imp
-				punto = estado.get_contact_local_position(i)
-				normal = estado.get_contact_local_normal(i)
-				encontrado = true
+			var imp := estado.get_contact_impulse(i).length() + 0.001
+			suma_imp += imp
+			suma_pos += estado.get_contact_local_position(i) * imp
+			suma_nor += estado.get_contact_local_normal(i) * imp
+		punto = suma_pos / suma_imp
+		normal = suma_nor.normalized()
+		encontrado = true
 	if not encontrado:
 		# estimación: el golpe vino del lado hacia el que el coche frenó de golpe
 		var dir_local := vehiculo.global_basis.inverse() * (-dv.normalized())
@@ -517,13 +541,9 @@ func recibir_impacto(punto_global: Vector3, fuerza: float, direccion_global := V
 				en_lamina.y = clampf(en_lamina.y, altura_abolladura, 1.9)
 				abollar(vehiculo.to_global(en_lamina), direccion_global, _fuerza_ventana, extra)
 	var local := vehiculo.to_local(punto_global)
-	if n_parabrisas and piezas.has(n_parabrisas) and piezas[n_parabrisas]["estado"] != Estado.SUELTA:
-		var info: Dictionary = piezas[n_parabrisas]
-		if local.z > 0.5:
-			if fuerza >= info["umbral_romper"]:
-				_romper_parabrisas()
-			elif fuerza >= info["umbral"]:
-				_agrietar_parabrisas()
+	# el parabrisas reacciona a cualquier golpe frontal (frente = +Z)
+	if n_parabrisas and piezas.has(n_parabrisas) and local.z > 0.5:
+		_golpear_vidrio(n_parabrisas, fuerza, -vehiculo.global_basis.z)
 	# un golpe suave afecta a 1 pieza; uno fuerte, hasta 4 del lado del impacto
 	var cuantas := clampi(1 + int(fuerza / 5.0), 1, 4)
 	var lista := _piezas_expuestas(punto_global, fuerza)
@@ -560,6 +580,8 @@ func _golpear_pieza(p: Node3D, fuerza: float, punto: Vector3) -> void:
 	var info: Dictionary = piezas[p]
 	var lateral := absf(vehiculo.to_local(punto).x) > 0.75
 	match info["tipo"]:
+		"ventana":
+			_golpear_vidrio(p, fuerza, (vehiculo.to_global(Vector3(0, 1.2, 0)) - punto).normalized())
 		"rueda":
 			if fuerza >= info["umbral"] and (lateral or fuerza >= info["umbral"] * 1.5):
 				_soltar_rueda(p, fuerza)
@@ -707,49 +729,123 @@ func _efecto_ruedas_perdidas() -> void:
 		_fx["Chispas_Parachoques"].emitting = colgando and vel > 3.0
 
 
-func _agrietar_parabrisas() -> void:
-	if nivel_grietas >= n_grietas.size():
+# ================================================================= vidrios (parabrisas y ventanas)
+func _preparar_vidrios() -> void:
+	_mat_vidrio = ShaderMaterial.new()
+	_mat_vidrio.shader = shader_vidrio
+	# los fragmentos, más opacos y brillantes para que se vean caer
+	_mat_fragmento = ShaderMaterial.new()
+	_mat_fragmento.shader = shader_vidrio
+	_mat_fragmento.set_shader_parameter("opacidad", 0.55)
+	_mat_fragmento.set_shader_parameter("opacidad_borde", 0.95)
+	_mat_fragmento.set_shader_parameter("intensidad_rayas", 0.9)
+	_mat_fragmento.set_shader_parameter("escala_rayas", 6.0)
+	_mat_espejo = StandardMaterial3D.new()
+	_mat_espejo.albedo_color = Color(0.75, 0.85, 0.9)
+	_mat_espejo.metallic = 1.0
+	_mat_espejo.roughness = 0.05
+	# todo lo que en Blender era TM_Vidrio pasa a usar el shader de vidrio
+	for n in modelo.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var m := mi.mesh.surface_get_material(s)
+			if m and m.resource_name.begins_with("TM_Vidrio"):
+				var nuevo: Material = _mat_vidrio
+				if "Retrovisor" in String(mi.name):
+					nuevo = _mat_espejo
+				mi.set_surface_override_material(s, nuevo)
+	# 6 formas de fragmento triangular (prismas delgados), reutilizadas
+	for i in 6:
+		var t := randf_range(0.07, 0.17)
+		var pts := [Vector3(0, 0, 0), Vector3(t, randf_range(-0.02, 0.03), 0),
+			Vector3(randf_range(0.0, t), randf_range(0.04, t * 1.2), 0)]
+		var centro: Vector3 = (pts[0] + pts[1] + pts[2]) / 3.0
+		var arriba: Array[Vector3] = []
+		var abajo: Array[Vector3] = []
+		for q in pts:
+			arriba.append(q - centro + Vector3(0, 0, 0.003))
+			abajo.append(q - centro - Vector3(0, 0, 0.003))
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		for tri in [[arriba[0], arriba[1], arriba[2]], [abajo[2], abajo[1], abajo[0]]]:
+			for v in tri:
+				st.add_vertex(v)
+		for k in 3:
+			var k2 := (k + 1) % 3
+			for v in [arriba[k], abajo[k], abajo[k2], arriba[k], abajo[k2], arriba[k2]]:
+				st.add_vertex(v)
+		st.generate_normals()
+		var malla := st.commit()
+		malla.surface_set_material(0, _mat_fragmento)
+		_mallas_fragmento.append(malla)
+		var forma := ConvexPolygonShape3D.new()
+		forma.points = PackedVector3Array(arriba + abajo)
+		_formas_fragmento.append(forma)
+
+
+## Un golpe a un vidrio: primero se agrieta (1 o 2 niveles) y luego estalla.
+func _golpear_vidrio(p: Node3D, fuerza: float, direccion: Vector3) -> void:
+	var info: Dictionary = piezas[p]
+	if info["estado"] == Estado.SUELTA or fuerza < info["umbral"]:
 		return
-	n_grietas[nivel_grietas].visible = true
-	nivel_grietas += 1
-	parabrisas_agrietado.emit(nivel_grietas)
+	var grietas: Array = info["grietas"]
+	if fuerza >= info["umbral_romper"] or info["nivel"] >= grietas.size():
+		_romper_vidrio(p, direccion)
+		return
+	(grietas[info["nivel"]] as Node3D).visible = true
+	info["nivel"] += 1
+	info["estado"] = Estado.AGRIETADA
+	vidrio_agrietado.emit(p.name, info["nivel"])
+	if info["tipo"] == "parabrisas":
+		parabrisas_agrietado.emit(info["nivel"])
 
 
-func _romper_parabrisas() -> void:
-	var info: Dictionary = piezas[n_parabrisas]
+## El vidrio desaparece y caen fragmentos triangulares con física.
+func _romper_vidrio(p: Node3D, direccion: Vector3) -> void:
+	var info: Dictionary = piezas[p]
 	info["estado"] = Estado.SUELTA
-	var mi := n_parabrisas as MeshInstance3D
-	var aabb := mi.get_aabb() if mi else AABB(Vector3(-0.9, -0.4, -0.01), Vector3(1.8, 0.8, 0.02))
-	var mat: Material = mi.get_active_material(0) if mi else null
-	for i in 30:
+	var mi := p as MeshInstance3D
+	var aabb := mi.get_aabb() if mi and mi.mesh else AABB(Vector3(-0.5, -0.3, -0.01), Vector3(1.0, 0.6, 0.02))
+	var lados := [aabb.size.x, aabb.size.y, aabb.size.z]
+	lados.sort()
+	var area: float = lados[1] * lados[2]
+	var cantidad := clampi(int(area * fragmentos_por_m2), 10, 45)
+	for i in cantidad:
 		var b := RigidBody3D.new()
-		b.mass = 0.05
+		b.mass = 0.03
+		b.continuous_cd = true   # son delgados y rápidos: que no atraviesen muros
 		var m := MeshInstance3D.new()
-		var bx := BoxMesh.new()
-		bx.size = Vector3(randf_range(0.04, 0.12), randf_range(0.04, 0.10), 0.01)
-		if mat:
-			bx.material = mat
-		m.mesh = bx
+		var k := randi() % _mallas_fragmento.size()
+		m.mesh = _mallas_fragmento[k]
+		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		b.add_child(m)
 		var cs := CollisionShape3D.new()
-		var sh := BoxShape3D.new()
-		sh.size = bx.size
-		cs.shape = sh
+		cs.shape = _formas_fragmento[k]
 		b.add_child(cs)
 		_mundo().add_child(b)
 		var lp := aabb.position + Vector3(randf(), randf(), randf()) * aabb.size
-		b.global_position = n_parabrisas.to_global(lp)
-		b.global_basis = n_parabrisas.global_basis.rotated(Vector3(randf(), randf(), randf()).normalized(), randf() * TAU)
-		b.linear_velocity = vehiculo.linear_velocity * 0.8 - vehiculo.global_basis.z * randf_range(1.0, 3.0) \
-			+ Vector3.UP * randf_range(0.5, 2.0)
-		get_tree().create_timer(4.0).timeout.connect(b.queue_free)
-	n_parabrisas.visible = false
-	for g in n_grietas:
-		g.visible = false
-	if _fx.get("Polvo"):
-		_fx["Polvo"].emitting = true
-	parabrisas_roto.emit()
-	pieza_desprendida.emit("parabrisas", n_parabrisas.name)
+		b.global_position = p.to_global(lp)
+		b.global_basis = Basis.from_euler(Vector3(randf() * TAU, randf() * TAU, randf() * TAU))
+		b.linear_velocity = vehiculo.linear_velocity * 0.6 + direccion * randf_range(0.5, 2.5) \
+			+ Vector3(randf_range(-1.0, 1.0), randf_range(-0.3, 1.5), randf_range(-1.0, 1.0))
+		b.angular_velocity = Vector3(randf_range(-15, 15), randf_range(-15, 15), randf_range(-15, 15))
+		vehiculo.add_collision_exception_with(b)
+		b.add_collision_exception_with(vehiculo)
+		_sueltos.append(b)
+		get_tree().create_timer(vida_fragmentos * randf_range(0.8, 1.2)).timeout.connect(func():
+			if is_instance_valid(b):
+				b.queue_free())
+	p.visible = false
+	for g in info["grietas"]:
+		(g as Node3D).visible = false
+	if info["tipo"] == "parabrisas":
+		if _fx.get("Polvo"):
+			_fx["Polvo"].emitting = true
+		parabrisas_roto.emit()
+	vidrio_roto.emit(p.name)
+	pieza_desprendida.emit(info["tipo"], p.name)
 
 
 # ================================================================= reparar (tecla R de carro.gd)
@@ -768,6 +864,9 @@ func _reparar() -> void:
 		p.visible = true
 		info["body"] = null
 		info["estado"] = Estado.INTACTA
+		info["nivel"] = 0
+		for g in info["grietas"]:
+			(g as Node3D).visible = false
 		if info["luz"]:
 			info["luz"].visible = true
 		if info["tipo"] == "capo":
@@ -789,9 +888,6 @@ func _reparar() -> void:
 		if is_instance_valid(b):
 			b.queue_free()
 	_sueltos.clear()
-	nivel_grietas = 0
-	for g in n_grietas:
-		g.visible = false
 	if _fx.get("Polvo"):
 		_fx["Polvo"].emitting = false
 	if _fx.get("Chispas_Parachoques"):

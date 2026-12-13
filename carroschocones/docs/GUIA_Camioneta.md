@@ -44,6 +44,9 @@ Camioneta                (Empty raíz, en el suelo, centrado)
 │  ├─ DET_Retrovisor_I / D
 │  ├─ DET_Parachoques_Del
 │  ├─ DET_Parabrisas     (hijos ocultos: Parabrisas_Grietas_1 / _2)
+│  ├─ DET_Ventana_I      ventana del conductor (grietas ocultas: Ventana_I_Grietas_1 / _2)
+│  ├─ DET_Ventana_D      ventana del copiloto, casi toda bajada para sacar la palanca de señas
+│  ├─ DET_Ventana_Trasera
 │  ├─ DET_Capo
 │  └─ DET_PuertaTrasera
 ├─ Camaras               CAM_Conductor, CAM_Pedales, CAM_Mapa
@@ -149,7 +152,8 @@ El temblor (`intensidad_temblor`) crece con el daño al cuadrado y con la veloci
 | Capó | 4 m/s | se abre 80° tapando la vista y aletea; con otro golpe sale volando |
 | Puerta trasera | 4 m/s | se desprende rebotando |
 | Rueda | 6 m/s, golpe lateral | sale rebotando. Se borra su `VehicleWheel3D`, así que la esquina cae, arrastra metal con chispas y la camioneta jala hacia ese lado |
-| Parabrisas | 2.5 / 7 m/s (golpes frontales) | primero aparecen las grietas (2 niveles); con un golpe fuerte estalla en 30 fragmentos que entran a la cabina, queda el marco vacío y entra polvo con el viento |
+| Parabrisas | 2.5 / 7 m/s (golpes frontales) | primero aparecen grietas (2 niveles); con un golpe fuerte estalla en fragmentos de vidrio triangulares, queda el marco vacío y entra polvo con el viento |
+| Ventanas (puertas y trasera) | 2 / 5.5 m/s | se agrietan y luego estallan en fragmentos que caen con física (detección continua de colisiones, para que no atraviesen muros). Duran `vida_fragmentos` segundos |
 
 Los umbrales salen de las Custom Properties de Blender. Si no llegan, se usan los valores de `DEFECTOS` en `danos_camioneta.gd`. Desde otros scripts (explosiones, obstáculos) también puedes llamar `recibir_impacto(punto_global, fuerza)`.
 
@@ -180,6 +184,8 @@ También puedes llamar `abollar(punto_global, direccion, fuerza, profundidad)` d
 > **Para que una pieza se pueda abollar necesita vértices.** Si agregas piezas nuevas en Blender, subdivide sus caras grandes y agrega su nombre a `mallas_deformables`.
 
 ## 7. Estilo visual
+
+- **Vidrio:** todo lo que en Blender usa `TM_Vidrio` se dibuja en Godot con `materiales/vidrio.gdshader`: tinte azulado, casi transparente de frente y más reflejante en los bordes (Fresnel), con brillo especular y dos rayas de reflejo de caricatura que corren por el vidrio cuando el coche se mueve. Los fragmentos usan el mismo shader, más opaco para que se vean. Los retrovisores exteriores llevan un material de espejo.
 
 - **Faros:** el brillo se controla desde `DanosCamioneta` → *Faros* en el Inspector (`energia_faros`, `alcance_faros`, `angulo_faros`, `brillo_lentes`). Esos valores se aplican al arrancar, sin importar lo que traiga el `.glb`. Si los subes, recuerda que el *glow* de la pista los hace ver todavía más brillantes.
 

@@ -1,0 +1,18 @@
+ANIMACIONES: ["Conduciendo", "Idle_Sentado", "Navegante", "Panico"]
+MALLAS: ["Boca", "Brazos_Manos", "Cabeza", "Cola_Mapache", "Ojos", "Orejas_Mapache", "Orejas_Mono", "Rol_Audifonos", "Rol_CintaBoca", "Rol_VendaOjos", "Torso_Piernas"]
+VISIBLES (conductor): ["Boca", "Brazos_Manos", "Cabeza", "Cola_Mapache", "Ojos", "Orejas_Mapache", "Rol_VendaOjos", "Torso_Piernas"]
+SOCKET Socket_Sombrero -> padre Craneo (BoneAttachment3D)
+SOCKET Socket_Cara -> padre Craneo (BoneAttachment3D)
+SOCKET Socket_Torso -> padre Pecho (BoneAttachment3D)
+SOCKET Socket_Cola -> padre Cadera (BoneAttachment3D)
+ANIM ACTUAL: conductor=Conduciendo pedales=Idle_Sentado mapa=Navegante
+CAPTURA p01_tripulacion_frente
+CAPTURA p02_tripulacion_lado
+CAPTURA p03_desde_atras
+CAPTURA p04_primera_persona_conductor
+GORRO EQUIPADO: true
+CAPTURA p05_fila_frente
+CAPTURA p05b_fila_detalle_roles
+CAPTURA p06_fila_espalda_colas
+CAPTURA p07_panico
+PRUEBA TERMINADA
