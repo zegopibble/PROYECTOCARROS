@@ -11,6 +11,7 @@ extends Node3D
 
 const SkinDataScript := preload("res://scripts/personajes/skin_data.gd")
 const ColaReboteScript := preload("res://scripts/personajes/cola_rebote.gd")
+const DedosManoScript := preload("res://scripts/personajes/dedos_mano.gd")
 
 signal skin_aplicada(skin: Resource)
 signal empezo_a_hablar
@@ -25,43 +26,45 @@ const ACCESORIO_ROL := {
 }
 const ANIMACION_ROL := {
 	Rol.NINGUNO: "Idle_Sentado",
-	Rol.CONDUCTOR: "Conduciendo",
+	Rol.CONDUCTOR: "Idle_Sentado",   # las manos van al volante real (manos_volante.gd)
 	Rol.PEDALES: "Idle_Sentado",
-	Rol.MAPA: "Idle_Sentado",   # pedales y mapa solo esperan sentados (Navegante sigue disponible)
+	Rol.MAPA: "Idle_Sentado",
 }
 ## Hacia dónde se acomoda la cola en cada asiento (+1 izquierda/puerta del conductor, -1 derecha).
 const LADO_COLA := {Rol.NINGUNO: 0.0, Rol.CONDUCTOR: 1.0, Rol.PEDALES: 0.0, Rol.MAPA: -1.0}
 ## Socket -> hueso (se usa si el .glb no trae el socket ya montado).
 const SOCKETS := {
-	"Socket_Sombrero": ["Craneo", Vector3(0, 1.062, 0)],
-	"Socket_Cara": ["Craneo", Vector3(0, 0.885, 0.21)],
-	"Socket_Torso": ["Pecho", Vector3(0, 0.53, 0.03)],
-	"Socket_Cola": ["Cadera", Vector3(0, 0.355, -0.085)],
+	"Socket_Sombrero": ["Craneo", Vector3(0, 0.758, 0)],
+	"Socket_Orejas": ["Craneo", Vector3(0, 0.748, 0)],
+	"Socket_Cara": ["Craneo", Vector3(0, 0.627, 0.166)],
+	"Socket_Torso": ["Tronco", Vector3(0, 0.33, 0.18)],
+	"Socket_Cola": ["Tronco", Vector3(0, 0.19, -0.15)],
 }
 ## Todo lo que se oculta (queda solo su sombra) en primera persona.
 const MALLAS_CABEZA := ["Cabeza", "Ojos", "Cejas", "Boca", "Orejas_Mono", "Orejas_Mapache",
 	"Rol_VendaOjos", "Rol_Audifonos", "Rol_CintaBoca"]
-const SOCKETS_CABEZA := ["Socket_Sombrero", "Socket_Cara"]
+const SOCKETS_CABEZA := ["Socket_Sombrero", "Socket_Orejas", "Socket_Cara"]
 ## Formas (shape keys de Blender -> blend shapes) que mueven la boca.
 const FORMA_ABIERTA := "Boca_Abierta"   # "a/o": baja la mandíbula y asoma la lengua
 const FORMA_ANCHA := "Boca_Ancha"       # "e/i": boca estirada a los lados
 const FORMA_CINTA := "Cinta_Bulto"      # el del mapa "habla" bajo la cinta: mmmph
 ## Todas las formas de la cara (shape keys exportadas desde Blender).
-const FORMAS_CARA := ["Boca_Abierta", "Boca_Ancha", "Boca_Neutral", "Boca_Triste", "Boca_O", "Cinta_Bulto",
+const FORMAS_CARA := ["Boca_Abierta", "Boca_Ancha", "Boca_Sonrisa", "Boca_Triste", "Boca_O", "Cinta_Bulto",
 	"Ojos_Cerrados", "Ojos_Felices", "Ojos_Grandes", "Ojos_Enojados", "Ojos_Tristes",
 	"Cejas_Enojadas", "Cejas_Tristes", "Cejas_Arriba"]
-## Expresiones: peso de cada forma. "feliz" es la cara base (sonrisa sin formas).
+## Expresiones: peso de cada forma. "neutral" es la cara base (boca de línea, sin formas).
 const EXPRESIONES := {
-	"feliz": {},
-	"contento": {"Ojos_Felices": 1.0, "Boca_Abierta": 0.3},
-	"neutral": {"Boca_Neutral": 0.85},
-	"concentrado": {"Ojos_Enojados": 0.35, "Cejas_Enojadas": 0.5, "Boca_Neutral": 1.0},
+	"neutral": {},   # la cara base del boceto: ojitos de punto y boca de línea
+	"feliz": {"Boca_Sonrisa": 1.0},
+	"contento": {"Ojos_Felices": 1.0, "Boca_Sonrisa": 1.0},
+	"concentrado": {"Ojos_Enojados": 0.35, "Cejas_Enojadas": 0.6},
 	"enojado": {"Ojos_Enojados": 1.0, "Cejas_Enojadas": 1.0, "Boca_Triste": 0.8},
 	"triste": {"Ojos_Tristes": 1.0, "Cejas_Tristes": 1.0, "Boca_Triste": 1.0},
-	"sorprendido": {"Ojos_Grandes": 1.0, "Cejas_Arriba": 1.0, "Boca_O": 0.7},
-	"asustado": {"Ojos_Grandes": 0.85, "Cejas_Tristes": 0.8, "Cejas_Arriba": 0.5, "Boca_O": 0.45, "Boca_Triste": 0.4},
-	"aburrido": {"Ojos_Cerrados": 0.45, "Cejas_Tristes": 0.25, "Boca_Neutral": 1.0},
+	"sorprendido": {"Ojos_Grandes": 1.0, "Cejas_Arriba": 1.0, "Boca_O": 0.8},
+	"asustado": {"Ojos_Grandes": 0.9, "Cejas_Tristes": 1.0, "Boca_O": 1.0},
+	"aburrido": {"Ojos_Cerrados": 0.45, "Cejas_Tristes": 0.3},
 }
+
 ## Humor automático por rol: expresión -> qué tan seguido sale.
 const HUMOR_ROL := {
 	Rol.NINGUNO: {"feliz": 3.0, "neutral": 2.0, "contento": 1.5, "sorprendido": 0.4, "aburrido": 0.6},
@@ -102,8 +105,9 @@ const HUMOR_ROL := {
 ## Apertura máxima (1 = la forma completa de Blender).
 @export_range(0.0, 1.5) var apertura_max := 1.0
 @export_group("Expresiones")
-## Cambia solo de expresión cada cierto tiempo según su rol.
-@export var humor_automatico := true
+## Cambia solo de expresión cada cierto tiempo según su rol (apagado: son jugadores, no NPCs;
+## la cara cambia por eventos como chocar o hablar, o con set_expresion()).
+@export var humor_automatico := false
 @export var segundos_entre_humores := Vector2(4.0, 9.0)
 ## Parpadea solo cada cierto tiempo.
 @export var parpadear := true
@@ -115,6 +119,7 @@ var modelo: Node3D
 var esqueleto: Skeleton3D
 var animador: AnimationPlayer
 var cola: ColaReboteScript
+var dedos: DedosManoScript
 var mallas := {}            # nombre -> MeshInstance3D
 var sockets := {}           # nombre -> Node3D (punto de anclaje dentro de un BoneAttachment3D)
 var _ranuras := {}          # MeshInstance3D -> PackedStringArray (ranura de cada superficie)
@@ -137,7 +142,7 @@ var _parloteo_restante := 0.0
 var _silaba_t := 0.0
 var _silaba_obj := 0.0
 # expresiones
-var expresion := "feliz"
+var expresion := "neutral"
 var _pesos := {}             # forma -> peso actual de la expresión (suavizado)
 var _expresion_fija := false
 var _expresion_restante := 0.0
@@ -174,6 +179,9 @@ func _ready() -> void:
 	cola = ColaReboteScript.new()
 	cola.name = "ColaRebote"
 	esqueleto.add_child(cola)
+	dedos = DedosManoScript.new()
+	dedos.name = "DedosMano"
+	esqueleto.add_child(dedos)
 	_listo = true
 	_aplicar_skin(skin)
 	_aplicar_rol(rol)
@@ -318,7 +326,6 @@ func _aplicar_rol(r: Rol) -> void:
 		reproducir(ANIMACION_ROL.get(r, "Idle_Sentado"))
 		# que los tres no respiren y volteen al mismo tiempo
 		if animador and animador.current_animation != "":
-			animador.speed_scale = randf_range(0.88, 1.12)
 			animador.seek(randf() * animador.current_animation_length, true)
 	_prox_humor = 0.0
 
@@ -470,7 +477,7 @@ func _process(delta: float) -> void:
 	valores["Cinta_Bulto"] += a
 	# al hablar, la boca triste/neutral se relaja para que se lea la apertura
 	valores["Boca_Triste"] *= 1.0 - 0.5 * _voz_env
-	valores["Boca_Neutral"] *= 1.0 - 0.5 * _voz_env
+	valores["Boca_Sonrisa"] *= 1.0 - 0.5 * _voz_env
 	var p := _parpadeo(delta)
 	if p > 0.0:
 		valores["Ojos_Cerrados"] = maxf(valores["Ojos_Cerrados"], p)
@@ -544,8 +551,8 @@ func _parpadeo(delta: float) -> float:
 		_doble_parpadeo = randf() < 0.18
 		_prox_parpadeo = randf_range(segundos_entre_parpadeos.x, segundos_entre_parpadeos.y)
 	_parpadeo_t += delta
-	var cierra := 0.06
-	var abre := 0.09
+	var cierra := 0.05
+	var abre := 0.07
 	if _parpadeo_t < cierra:
 		return _parpadeo_t / cierra
 	if _parpadeo_t < cierra + abre:
@@ -589,7 +596,8 @@ func _preparar_animaciones() -> void:
 			a.loop_mode = Animation.LOOP_LINEAR
 
 
-## Reproduce una de las animaciones compartidas: Idle_Sentado, Conduciendo, Navegante, Panico.
+## Reproduce una de las animaciones compartidas: Idle_Sentado (solo respira) o Panico (choques).
+## Son pocas a propósito: cada personaje lo controla un jugador, no son NPCs.
 func reproducir(nombre: String, mezcla := 0.25) -> void:
 	if animador == null:
 		return
@@ -610,6 +618,25 @@ func panico(segundos := 1.5) -> void:
 	set_expresion("asustado", segundos + 0.6)
 	parpadear_ahora()
 	reproducir("Panico", 0.1)
+	var antes: Dictionary = dedos.gesto.duplicate() if dedos else {}
+	if dedos:
+		dedos.set_gesto("ambas", "abierta")
 	await get_tree().create_timer(segundos).timeout
 	if is_instance_valid(self):
 		reproducir(ANIMACION_ROL.get(rol, "Idle_Sentado"))
+		for l in antes:
+			dedos.set_gesto(l, antes[l])
+
+
+# ================================================================= manos (gestos para emotes)
+## Gesto de los dedos en una mano ("L" izquierda, "R" derecha) o en las dos ("ambas"):
+## abierta, relajada, puno, agarrar, senalar, pulgar_arriba, paz, rock, ok, saludo.
+func set_gesto_mano(lado: String, gesto: String) -> void:
+	if dedos:
+		dedos.set_gesto(lado, gesto)
+
+
+## Control fino de los dedos: cierre 0..1 de pulgar, índice, medio, anular y meñique.
+func set_dedos(lado: String, cierre: Array) -> void:
+	if dedos:
+		dedos.set_cierre(lado, cierre)

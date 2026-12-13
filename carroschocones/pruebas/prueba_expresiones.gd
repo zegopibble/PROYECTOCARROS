@@ -142,6 +142,11 @@ func _correr() -> void:
 	await _esperar(0.4)
 	await _guardar("e06_primera_persona_volante")
 	camioneta.input_volante = 0.0
+	await _esperar(0.4)
+	await _guardar("e07_primera_persona_recto")
+	camioneta.input_volante = -0.15
+	await _esperar(0.4)
+	await _guardar("e08_primera_persona_poco_izq")
 	_escribir("PRUEBA TERMINADA")
 	_log.close()
 	await _esperar(0.3)

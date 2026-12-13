@@ -29,7 +29,7 @@ func _ready() -> void:
 	camioneta.controles_locales = false
 	camioneta.freeze = true
 	# esta prueba sienta a sus propios personajes: quita la tripulación automática
-	var trip := camioneta.get_node_or_null("Tripulacion")
+	var trip: Node = camioneta.get_node_or_null("Tripulacion")
 	if trip:
 		trip.free()
 	cam = Camera3D.new()

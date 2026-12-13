@@ -15,59 +15,86 @@ Todos los personajes comparten **un solo esqueleto y las mismas animaciones**, c
 | `scripts/personajes/tripulacion.gd` | sienta a los 3 personajes en la camioneta, cámaras en los ojos, pánico al chocar, teclas de voz |
 | `scripts/personajes/manos_volante.gd` | IK: las manos del conductor siguen el aro del volante |
 | `scripts/personajes/pies_pedales.gd` | IK: los pies del de pedales van sobre el freno y el acelerador |
+| `scripts/personajes/dedos_mano.gd` | los 10 dedos (2 falanges cada uno): gestos para emotes y para agarrar |
 | `scripts/personajes/cola_rebote.gd` | `SkeletonModifier3D`: acomoda la cola en el asiento y la hace rebotar |
 | `materiales/pelaje.gdshader` | sombreado cel con vetas de pelo y borde de luz |
 | `pruebas/prueba_personaje.tscn` | prueba automática con capturas en `pruebas/capturas/` |
 | `pruebas/prueba_expresiones.tscn` | prueba de expresiones, parpadeo y manos en el volante |
 | `pruebas/prueba_voz.tscn` | prueba de la tripulación en la camioneta y de la boca que habla |
 
+## Diseño (boceto del muñeco de nieve)
+
+- **Cuerpo:** dos esferas suaves, una cabeza redonda grande arriba y un torso redondo más gordito abajo, sin cuello, con un pliegue entre las dos.
+- **Cara minimalista:**
+  - ojitos negros ovalados verticales (con un aro claro y un brillo para que se vean sobre el antifaz);
+  - una boca de línea recta;
+  - cejas que solo aparecen con las expresiones.
+- **Manos y botitas flotantes:** las manos son guantes con 5 dedos y las botitas son gorditas, con borde arriba. No tienen brazos ni piernas, así que no atraviesan puertas ni asientos.
+- **Mapache:**
+  - pelaje gris suave, pancita crema y hocico claro con nariz negra;
+  - antifaz negro redondeado;
+  - orejitas triangulares;
+  - cola esponjosa con anillos.
+- **Construcción:** el modelo se arma con `blender/tierno_build.py`, dentro de Blender, escena "Personaje". El diseño anterior quedó respaldado en `blender/personaje_base_v1.blend`.
+
 ## Medidas (pensadas para la camioneta)
 
-- **Estatura:** 1.18 m de pie con orejas. La cabeza es grande y facetada (48 cm de ancho), el cuerpo chico y las manos grandes, con 5 dedos (pulgar + 4).
-- **Origen:** está en el piso bajo el asiento. Sentado, las pompas quedan a 32 cm, la altura del cojín.
+- **Estatura:** de pie mide ~0.84 m con orejas; el cuerpo mide 0.38 m de ancho.
+- **Origen:** está en el piso bajo el asiento. Sentado, la base del torso queda a 32 cm, la altura del cojín.
 - **Posición en la camioneta** (coordenadas de Godot, relativas a la camioneta):
 
   | Asiento | Posición |
   |---|---|
-  | Conductor | `(0.5, 0.70, -0.20)` (en la orilla del asiento, para alcanzar el volante) |
-  | Pedales | `(0, 0.59, 0.13)` (adelantado para que los pies alcancen los pedales) |
+  | Conductor | `(0.5, 0.70, -0.20)` |
+  | Pedales | `(0, 0.59, 0.13)` |
   | Mapa | `(-0.5, 0.70, -0.20)` |
 
-- **Espacio libre:** sentado, la punta de las orejas de mapache queda ~10 cm debajo del techo.
+- **Manos y botas:**
+  - Las manos del conductor flotan sobre el aro del volante.
+  - Las botitas del de pedales van sobre los pedales.
+  - Los demás tienen las manos en el regazo y las botitas colgando delante del asiento.
 
 ## Mallas (todas en el mismo esqueleto)
 
-`Cabeza`, `Ojos`, `Cejas`, `Boca`, `Torso_Piernas`, `Brazos_Manos`, `Orejas_Mono`, `Orejas_Mapache`, `Cola_Mapache`, `Rol_VendaOjos`, `Rol_Audifonos`, `Rol_CintaBoca`.
+`Cabeza` (con antifaz, hocico y nariz), `Torso` (con pancita), `Ojos`, `Cejas`, `Boca`, `Mano_Izq`, `Mano_Der`, `Pie_Izq`, `Pie_Der`, `Orejas_Mapache`, `Orejas_Mono`, `Cola_Mapache`, `Rol_VendaOjos`, `Rol_Audifonos`, `Rol_CintaBoca`.
 
 **Ranuras de material:** el nombre del material en Blender es la "ranura" que usa `SkinData`.
-- Pelaje y piel: `Skin_Primario`, `Skin_Secundario`, `Skin_Hocico`, `Skin_Antifaz`, `Skin_Nariz`, `Skin_Patas`, `Skin_Oreja_Interior`, `Skin_Cola_A`, `Skin_Cola_B`.
-- Ojos y boca: `Ojo_Blanco`, `Ojo_Pupila`, `Boca_Interior`, `Lengua`.
-- Accesorios de rol: `Rol_*`. Esos se quedan con su material original.
+- Pelaje y piel: `Skin_Primario`, `Skin_Secundario` (pancita), `Skin_Hocico`, `Skin_Antifaz`, `Skin_Nariz`, `Skin_Patas` (manos y botas), `Skin_Oreja_Interior`, `Skin_Cola_A`, `Skin_Cola_B`.
+- Ojos y boca: `Ojo_Pupila`, `Ojo_Blanco`, `Boca_Interior`, `Lengua`.
+- Accesorios de rol: `Rol_*`.
 
 ## Esqueleto y sockets
 
-- **Huesos:** `Raiz`, `Cadera`, `Columna`, `Pecho`, `Cuello`, `Craneo`, brazos (`Brazo_Sup/Inf`, `Mano`, `Dedos` _L/_R), piernas (`Pierna_Sup/Inf`, `Pie` _L/_R) y `Cola_1` + `Cola_2` (el segundo es el del rebote).
-- **Sockets:** en Blender son empties emparentados a huesos y Godot los importa dentro de `BoneAttachment3D`:
+- **Huesos:**
+  - `Raiz`, `Tronco` (torso), `Craneo` (cabeza);
+  - `Mano_L`, `Mano_R`, `Pie_L`, `Pie_R`, independientes;
+  - dedos: `Dedo_<Pulgar|Indice|Medio|Anular|Menique>_<1|2>_<L|R>` (2 falanges por dedo, 20 huesos);
+  - `Cola_1` y `Cola_2`.
+
+  Los nombres de los huesos no repiten los de las mallas, porque Godot les cambiaría el nombre.
+- **Sockets:** son `BoneAttachment3D`.
 
   | Socket | Hueso |
   |---|---|
-  | `Socket_Sombrero` | `Craneo` (coronilla) |
-  | `Socket_Cara` | `Craneo` (frente de los ojos) |
-  | `Socket_Torso` | `Pecho` |
-  | `Socket_Cola` | `Cadera` |
-
-  Si algún modelo futuro no los trae, el controlador crea el `BoneAttachment3D` solo.
+  | `Socket_Sombrero` | `Craneo` (arriba) |
+  | `Socket_Orejas` | `Craneo` (para orejas intercambiables) |
+  | `Socket_Cara` | `Craneo` (frente a los ojos) |
+  | `Socket_Torso` | `Tronco` |
+  | `Socket_Cola` | `Tronco` (atrás, abajo) |
 
 ## Animaciones
 
+Solo hay dos, a propósito: cada personaje lo controla un jugador, no son NPCs.
+
 | Animación | Uso |
 |---|---|
-| `Idle_Sentado` | manos en los muslos, respira y mira alrededor (rol de pedales) |
-| `Conduciendo` | manos a las 9 y 3 del volante, gira exagerado |
-| `Navegante` | una mano en el mapa y la otra haciendo señas por la ventana |
-| `Panico` | manos a la cabeza, temblando y pataleando |
+| `Idle_Sentado` | solo respira (un rebote muy leve); es la de los tres roles |
+| `Panico` | al chocar: manos arriba, temblando y boca en "O" |
 
-Se hicieron con IK hacia el volante y el mapa reales de la camioneta y luego se hornearon a fotogramas.
+Lo demás lo hace el juego según lo que hace cada jugador:
+- las manos del conductor van al volante real (`manos_volante.gd`);
+- las botitas del de pedales van a los pedales (`pies_pedales.gd`);
+- la boca se mueve con la voz.
 
 ## Uso desde código
 
@@ -135,10 +162,10 @@ Para el micrófono, el proyecto tiene activado `audio/driver/enable_input`.
 
 Formas de la cara (shape keys en Blender):
 - **Ojos:** `Ojos_Cerrados`, `Ojos_Felices`, `Ojos_Grandes`, `Ojos_Enojados`, `Ojos_Tristes`.
-- **Cejas** (malla nueva, oscura, sobre las manchas blancas): `Cejas_Enojadas`, `Cejas_Tristes`, `Cejas_Arriba`.
-- **Boca:** `Boca_Neutral`, `Boca_Triste`, `Boca_O`, además de `Boca_Abierta` y `Boca_Ancha`, que usa la voz.
+- **Cejas** (escondidas dentro de la cabeza hasta que una expresión las saca): `Cejas_Enojadas`, `Cejas_Tristes`, `Cejas_Arriba`.
+- **Boca** (la base es la línea recta del boceto): `Boca_Sonrisa`, `Boca_Triste`, `Boca_O` (pánico), además de `Boca_Abierta` y `Boca_Ancha`, que usa la voz.
 
-Expresiones disponibles: `feliz` (la sonrisa base), `contento` (ojos ^ ^), `neutral`, `concentrado`, `enojado`, `triste`, `sorprendido`, `asustado` y `aburrido`.
+Expresiones disponibles: `neutral` (la cara del boceto), `feliz`, `contento` (ojos ^ ^), `concentrado`, `enojado`, `triste`, `sorprendido`, `asustado` (boca en "O") y `aburrido`.
 
 ```gdscript
 p.set_expresion("enojado", 2.0)   # 2 s y luego vuelve el humor automático
@@ -147,21 +174,36 @@ p.soltar_expresion()
 p.parpadear_ahora()
 ```
 
-- **Humor automático:** cada 4–9 s cada uno cambia de cara según su rol. El conductor suele ir concentrado, el de pedales a veces se aburre y el del mapa se alegra o se enoja. Se apaga con `humor_automatico`.
-- **Parpadeo:** solo, cada 1.8–5 s, a veces doble (`parpadear`, `segundos_entre_parpadeos`).
+- **Humor automático:** viene apagado (`humor_automatico = false`), porque son jugadores y no NPCs. La cara cambia por eventos (chocar, hablar) o con `set_expresion()`, por ejemplo desde un botón de emotes.
+- **Parpadeo:** rápido (0.12 s), cada 1.8–5 s, a veces doble (`parpadear`, `segundos_entre_parpadeos`).
 - **Pánico:** al chocar ponen cara de asustados.
 - **Voz:** al hablar, la boca se abre encima de la expresión que tengan.
-- **Pedales y mapa:** solo esperan sentados (`Idle_Sentado`), cada uno con su propio ritmo para que no se muevan igual. La animación `Navegante` sigue disponible con `reproducir("Navegante")`.
 
 ## Manos en el volante
 
-`manos_volante.gd` es un `SkeletonModifier3D` que `Tripulacion` le agrega al conductor (`manos_en_volante`). Cada frame calcula los agarres a las 9 y a las 3 sobre el aro del volante, ya girado, y resuelve el brazo con IK de dos huesos. Los codos se doblan hacia afuera y la palma apunta al aro.
+`manos_volante.gd` es un `SkeletonModifier3D` que `Tripulacion` le agrega al conductor (`manos_en_volante`). Cada frame pone las manos flotantes a las 9 y a las 3 del aro del volante, ya girado:
+- la palma queda del lado del conductor y los dedos rodean el borde del aro (gesto `agarrar`);
+- como no tienen brazos, siguen el volante en todo su giro (`giro_max_manos`).
 
-El volante visual da más de media vuelta, así que las manos lo siguen hasta `giro_max_manos` (120°) para que los brazos no se crucen de más.
+Ajustes: `radio` (0 = se toma de la malla), `separacion` (hacia el conductor) y `adentro` (qué tan adentro del aro queda la palma).
 
-Ajustes: `radio` (0 = se toma de la malla), `distancia_muneca` y `codo_hacia`.
+El volante gira contra las manecillas al ir a la izquierda (A), visto desde el conductor. Le quité las cintas grises al aro.
 
 ## Pies en los pedales y primera persona
 
-- **Pies en los pedales:** el de pedales va sentado en la banca de en medio con los pies sobre los pedales (`pies_pedales.gd`): el izquierdo en el freno y el derecho en el acelerador. Los pies bajan cuando se pisa cada pedal y las piernas ya no atraviesan la banca. Se apaga con `pies_en_pedales` en `Tripulacion`.
+- **Pies en los pedales:** el de pedales va sentado en la banca de en medio con las botitas flotando sobre los pedales (`pies_pedales.gd`): la izquierda en el freno y la derecha en el acelerador. Bajan cuando se pisa cada pedal. Se apaga con `pies_en_pedales` en `Tripulacion`.
 - **Primera persona:** solo se activa para el personaje cuya cámara se está viendo en ese momento. Con la cámara de seguimiento o la cámara libre (V), los tres se ven con cabeza.
+
+## Dedos y gestos (para emotes)
+
+Cada mano tiene 5 dedos con 2 falanges. `dedos_mano.gd` (lo agrega el controlador) los mueve con transiciones suaves.
+
+```gdscript
+p.set_gesto_mano("R", "paz")             # "L", "R" o "ambas"
+p.set_gesto_mano("ambas", "pulgar_arriba")
+p.set_dedos("L", [0.0, 0.0, 1.0, 1.0, 1.0])   # control fino: cierre de pulgar…meñique (0 abierto, 1 cerrado)
+```
+
+- **Gestos:** `abierta`, `relajada` (la normal), `puno`, `agarrar`, `senalar`, `pulgar_arriba`, `paz`, `rock`, `ok` y `saludo`.
+- **Automáticos:** el conductor usa `agarrar` sobre el volante y en el pánico las manos se abren.
+- **Ajustes:** `doblez_1` / `doblez_2` (grados por falange), `factor_pulgar` y `velocidad`.

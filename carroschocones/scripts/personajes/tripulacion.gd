@@ -39,10 +39,10 @@ const NOMBRE_ROL := {Rol.CONDUCTOR: "CONDUCTOR", Rol.PEDALES: "PEDALES", Rol.MAP
 ## Las cámaras CAM_Conductor/Pedales/Mapa se mueven a los ojos de cada personaje.
 @export var camaras_en_los_ojos := true
 ## Ajuste fino desde los ojos (x = derecha, y = arriba, z = hacia atrás), en metros.
-## (La cabeza es enorme: un poco arriba y atrás de los ojos se ve mejor el volante, las manos y el camino.)
-@export var ajuste_camara := Vector3(0.0, 0.07, 0.16)
+## (Un poco arriba y atrás de los ojos se ven mejor el volante, las manos y el camino.)
+@export var ajuste_camara := Vector3(0.0, 0.15, 0.24)
 ## Inclinación hacia abajo de cada cámara (grados): conductor, pedales, mapa.
-@export var inclinacion_conductor := 12.0
+@export var inclinacion_conductor := 17.0
 @export var inclinacion_pedales := 22.0
 @export var inclinacion_mapa := 16.0
 ## Cuánto sigue la cámara el movimiento de la cabeza de la animación (0 = fija, 1 = pegada).

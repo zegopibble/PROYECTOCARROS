@@ -1,11 +1,11 @@
 TRIPULACION: true
-ASIENTO 1 -> Personaje_Conductor anim=Conduciendo formas=["Boca_Abierta:1", "Boca_Ancha:1", "Cinta_Bulto:1"]
-ASIENTO 2 -> Personaje_Pedales anim=Idle_Sentado formas=["Boca_Abierta:1", "Boca_Ancha:1", "Cinta_Bulto:1"]
-ASIENTO 3 -> Personaje_Mapa anim=Navegante formas=["Boca_Abierta:1", "Boca_Ancha:1", "Cinta_Bulto:1"]
+ASIENTO 1 -> Personaje_Conductor anim=Conduciendo formas=["Boca_Abierta:1", "Boca_Ancha:1", "Boca_Sonrisa:1", "Boca_Triste:1", "Boca_O:1", "Cinta_Bulto:1", "Ojos_Cerrados:1", "Ojos_Felices:1", "Ojos_Grandes:1", "Ojos_Enojados:1", "Ojos_Tristes:1", "Cejas_Enojadas:1", "Cejas_Tristes:1", "Cejas_Arriba:1"]
+ASIENTO 2 -> Personaje_Pedales anim=Idle_Sentado formas=["Boca_Abierta:1", "Boca_Ancha:1", "Boca_Sonrisa:1", "Boca_Triste:1", "Boca_O:1", "Cinta_Bulto:1", "Ojos_Cerrados:1", "Ojos_Felices:1", "Ojos_Grandes:1", "Ojos_Enojados:1", "Ojos_Tristes:1", "Cejas_Enojadas:1", "Cejas_Tristes:1", "Cejas_Arriba:1"]
+ASIENTO 3 -> Personaje_Mapa anim=Idle_Sentado formas=["Boca_Abierta:1", "Boca_Ancha:1", "Boca_Sonrisa:1", "Boca_Triste:1", "Boca_O:1", "Cinta_Bulto:1", "Ojos_Cerrados:1", "Ojos_Felices:1", "Ojos_Grandes:1", "Ojos_Enojados:1", "Ojos_Tristes:1", "Cejas_Enojadas:1", "Cejas_Tristes:1", "Cejas_Arriba:1"]
 PISTAS BLEND SHAPE EN ANIMACIONES: 0
-CAMARA CAM_Conductor en (0.492775, 1.642725, -0.096125) (ojo (0.492775, 1.572725, 0.063875))
-CAMARA CAM_Pedales en (0.006352, 1.540236, 0.082675) (ojo (0.006352, 1.470236, 0.242675))
-CAMARA CAM_Mapa en (-0.558734, 1.663605, -0.136294) (ojo (-0.558734, 1.593604, 0.023706))
+CAMARA CAM_Conductor en (0.504227, 1.676407, -0.191185) (ojo (0.504227, 1.546407, -0.071185))
+CAMARA CAM_Pedales en (0.045086, 1.547257, 0.16802) (ojo (0.045086, 1.417257, 0.28802))
+CAMARA CAM_Mapa en (-0.505715, 1.63407, -0.152462) (ojo (-0.505715, 1.50407, -0.032462))
 CAMARA ACTIVA CAM_Conductor  primera persona [true, false, false]
 CAPTURA v01_cabina_conductor
 CAMARA ACTIVA CAM_Pedales  primera persona [false, true, false]
@@ -13,13 +13,13 @@ CAPTURA v02_cabina_pedales
 CAMARA ACTIVA CAM_Mapa  primera persona [false, false, true]
 CAPTURA v03_cabina_mapa
 CAPTURA v04_bocas_cerrada_abierta_ancha_cinta
-FILA 0: ["Boca_Abierta=0.00", "Boca_Ancha=0.00", "Cinta_Bulto=0.00"]
-FILA 1: ["Boca_Abierta=1.00", "Boca_Ancha=0.00", "Cinta_Bulto=1.00"]
-FILA 2: ["Boca_Abierta=0.35", "Boca_Ancha=1.00", "Cinta_Bulto=1.00"]
-FILA 3: ["Boca_Abierta=0.80", "Boca_Ancha=0.30", "Cinta_Bulto=1.00"]
+FILA 0: ["Boca_Abierta=0.00", "Boca_Ancha=0.00", "Boca_Sonrisa=1.00", "Boca_Triste=0.00", "Boca_O=0.00", "Cinta_Bulto=0.00", "Ojos_Cerrados=0.00", "Ojos_Felices=0.00", "Ojos_Grandes=0.00", "Ojos_Enojados=0.00", "Ojos_Tristes=0.00", "Cejas_Enojadas=0.00", "Cejas_Tristes=0.00", "Cejas_Arriba=0.00"]
+FILA 1: ["Boca_Abierta=1.00", "Boca_Ancha=0.00", "Boca_Sonrisa=0.50", "Boca_Triste=0.00", "Boca_O=0.00", "Cinta_Bulto=1.00", "Ojos_Cerrados=0.00", "Ojos_Felices=1.00", "Ojos_Grandes=0.00", "Ojos_Enojados=0.00", "Ojos_Tristes=0.00", "Cejas_Enojadas=0.00", "Cejas_Tristes=0.00", "Cejas_Arriba=0.00"]
+FILA 2: ["Boca_Abierta=0.35", "Boca_Ancha=1.00", "Boca_Sonrisa=0.50", "Boca_Triste=0.00", "Boca_O=0.00", "Cinta_Bulto=1.00", "Ojos_Cerrados=0.00", "Ojos_Felices=0.00", "Ojos_Grandes=0.00", "Ojos_Enojados=0.00", "Ojos_Tristes=0.00", "Cejas_Enojadas=0.00", "Cejas_Tristes=0.00", "Cejas_Arriba=0.00"]
+FILA 3: ["Boca_Abierta=0.80", "Boca_Ancha=0.30", "Boca_Sonrisa=0.50", "Boca_Triste=0.00", "Boca_O=0.00", "Cinta_Bulto=1.00", "Ojos_Cerrados=0.00", "Ojos_Felices=1.00", "Ojos_Grandes=0.00", "Ojos_Enojados=0.00", "Ojos_Tristes=0.00", "Cejas_Enojadas=0.00", "Cejas_Tristes=0.00", "Cejas_Arriba=0.00"]
 CAPTURA v05_boca_abierta_cerca
-PARLOTEO conductor (apertura en el tiempo): ["0.60", "0.64", "0.64", "0.31", "0.12", "0.75", "0.63", "0.25", "0.31", "0.79", "0.36", "0.56"]  hablando=true
+PARLOTEO conductor (apertura en el tiempo): ["0.73", "0.80", "0.92", "0.86", "0.78", "0.77", "0.47", "0.43", "0.57", "0.69", "0.70", "0.75"]  hablando=true
 DESPUES DE PARLOTEAR: apertura 0.00 hablando=false
-MICROFONO: playing=true bus=Voz_48855254955 analizador=true enable_input=true
+MICROFONO: playing=true bus=Voz_49576675248 analizador=true enable_input=true
 CAPTURA v06_tripulacion_hablando
 PRUEBA TERMINADA

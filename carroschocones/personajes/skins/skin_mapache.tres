@@ -7,21 +7,21 @@ script = ExtResource("1_skin")
 nombre = "Mapache"
 especie = "mapache"
 colores = {
-"Boca_Interior": Color(0.25, 0.04, 0.06, 1),
-"Lengua": Color(0.95, 0.42, 0.5, 1),
+"Boca_Interior": Color(0.16, 0.05, 0.06, 1),
+"Lengua": Color(0.95, 0.45, 0.52, 1),
 "Ojo_Blanco": Color(0.98, 0.98, 0.98, 1),
-"Ojo_Pupila": Color(0.03, 0.03, 0.04, 1),
-"Skin_Antifaz": Color(0.04, 0.04, 0.05, 1),
-"Skin_Cola_A": Color(0.06, 0.06, 0.07, 1),
-"Skin_Cola_B": Color(0.55, 0.56, 0.58, 1),
-"Skin_Hocico": Color(0.96, 0.96, 0.94, 1),
-"Skin_Nariz": Color(0.02, 0.02, 0.02, 1),
-"Skin_Oreja_Interior": Color(0.9, 0.88, 0.86, 1),
-"Skin_Patas": Color(0.14, 0.14, 0.16, 1),
-"Skin_Primario": Color(0.23, 0.24, 0.26, 1),
-"Skin_Secundario": Color(0.66, 0.67, 0.69, 1)
+"Ojo_Pupila": Color(0.02, 0.02, 0.03, 1),
+"Skin_Antifaz": Color(0.08, 0.08, 0.09, 1),
+"Skin_Cola_A": Color(0.1, 0.1, 0.11, 1),
+"Skin_Cola_B": Color(0.58, 0.59, 0.61, 1),
+"Skin_Hocico": Color(0.95, 0.94, 0.9, 1),
+"Skin_Nariz": Color(0.03, 0.03, 0.03, 1),
+"Skin_Oreja_Interior": Color(0.92, 0.85, 0.82, 1),
+"Skin_Patas": Color(0.2, 0.2, 0.22, 1),
+"Skin_Primario": Color(0.52, 0.53, 0.56, 1),
+"Skin_Secundario": Color(0.9, 0.87, 0.8, 1)
 }
 ranuras_peludas = PackedStringArray("Skin_Primario", "Skin_Secundario", "Skin_Patas", "Skin_Cola_A", "Skin_Cola_B", "Skin_Hocico")
-intensidad_pelaje = 0.55
+intensidad_pelaje = 0.35
 mallas_visibles = PackedStringArray("Orejas_Mapache", "Cola_Mapache")
 mallas_ocultas = PackedStringArray("Orejas_Mono")

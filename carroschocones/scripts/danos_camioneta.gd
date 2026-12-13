@@ -1027,7 +1027,7 @@ func _animar_cabina(delta: float) -> void:
 	var giro := float(vehiculo.get("input_volante"))   # -1 izquierda … 1 derecha
 	var acel := _acelerador()
 	var freno := _freno()
-	_rotar_local(n_volante, "Z", giro * giro_visual_volante)
+	_rotar_local(n_volante, "Z", -giro * giro_visual_volante)   # A = izquierda: contra las manecillas
 	_rotar_local(n_pedal_acel, "X", deg_to_rad(28.0) * acel)
 	_rotar_local(n_pedal_freno, "X", deg_to_rad(28.0) * freno)
 	if n_resorte_acel:

@@ -73,7 +73,7 @@ func _correr() -> void:
 	for rol in trip.personajes:
 		var p = trip.personajes[rol]
 		var t := []
-		for h in ["Pierna_Inf_L", "Pie_L", "Pierna_Inf_R", "Pie_R"]:
+		for h in ["Mano_L", "Mano_R", "Pie_L", "Pie_R"]:
 			t.append("%s %s" % [h, _hueso(p, h).snapped(Vector3.ONE * 0.01)])
 		_escribir("ROL %d: %s" % [rol, t])
 	for n in ["Pedal_Freno", "Pedal_Acelerador"]:
@@ -82,7 +82,6 @@ func _correr() -> void:
 	var pp = trip.personajes[2].esqueleto.get_node_or_null("PiesPedales")
 	if pp:
 		_escribir("APOYO pies (local pedal): %s  listo=%s activo=%s" % [pp._apoyo, pp._listo, pp.active])
-		_escribir("IK PIES: %s" % [pp.depuracion])
 
 	# ---- quitar carrocería, puertas y vidrios para ver la cabina por dentro
 	for n in camioneta.find_children("*", "MeshInstance3D", true, false):
