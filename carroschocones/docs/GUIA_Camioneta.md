@@ -1,0 +1,202 @@
+# ¡Tres Monos al Volante! — Camioneta destruible
+
+Cómo está hecha la camioneta en Blender, cómo se integra en el proyecto `carroschocones` y cómo funciona.
+
+| Archivo (en `carroschocones`) | Qué es |
+|---|---|
+| `blender/camioneta.blend` | archivo fuente de Blender (la carpeta tiene `.gdignore`, Godot no lo importa) |
+| `modelos/camioneta.glb` | el modelo exportado que usa Godot |
+| `escenas/camioneta.tscn` | la camioneta lista para usar: `VehicleBody3D` con `carro.gd`, el modelo, `DanosCamioneta` y la cámara de seguimiento |
+| `scripts/danos_camioneta.gd` | componente: ruedas y colisiones desde el modelo, desgaste por tiempo, piezas que se desprenden, cabina animada, cámaras |
+| `scripts/camara_libre.gd` | cámara libre para revisar el coche (tecla V), hija de la camioneta |
+| `scripts/carro.gd` | tu script de manejo (marchas, clutch, RPM, vida). Solo se hicieron opcionales `Cabina`, `MarcaFrente` y `Humo` |
+| `materiales/contorno.gdshader` | contorno negro de caricatura |
+| `pruebas/prueba_camioneta.tscn` | prueba automática: maneja sola contra el muro, toma capturas y escribe `pruebas/capturas/reporte.txt` |
+
+---
+
+## 1. Jerarquía de mallas y pivotes en Blender
+
+El modelo está en la escena **Camioneta**, dentro de la colección **Camioneta_TresMonos**.
+Convención: el frente mira hacia **−Y** en Blender (en Godot queda en **+Z**) y el conductor va del lado **+X**.
+
+```
+Camioneta                (Empty raíz, en el suelo, centrado)
+├─ Chasis                (bastidor)
+│  ├─ Carroceria         (todo lo fijo de afuera, unido en 1 malla, subdividida cada ~30 cm para poder abollarse)
+│  └─ Motor              (V8: bloque, tapas rojas, filtro cromado, radiador, ventilador, batería; tiembla con el desgaste)
+├─ Interior
+│  ├─ Interior_Fijo      (asientos, columna, lona rota… unido)
+│  ├─ Asiento_Conductor_Roto  (desgarre del cojín con 2 resortes asomando)
+│  ├─ Tablero            tiembla
+│  │  ├─ Velocimetro, Velocimetro_Aguja
+│  │  ├─ Manometro_Freno, Manometro_Aguja
+│  │  └─ Brujula → Brujula_Aguja
+│  ├─ Volante            gira (eje Z local) · hijo: Volante_Rayos_Cinta
+│  ├─ Pedal_Acelerador / Pedal_Freno   bisagra en X
+│  ├─ Pedal_*_Resorte    se comprime (escala)
+│  ├─ Retrovisor_Interior, Guantera_Puerta, Cable_Tablero_1..3, Cable_Techo_1..2
+│  ├─ Portapapeles → Mapa → Mapa_Ruta, Marcador
+│  ├─ Bocina_Aire, Bocina_Pera, Palanca_Senas
+├─ Piezas_Destructibles
+│  ├─ DET_Rueda_DI / DD / TI / TD
+│  ├─ DET_Faro_I / D     (hijo: Faro_Luz_* = SpotLight)
+│  ├─ DET_Retrovisor_I / D
+│  ├─ DET_Parachoques_Del
+│  ├─ DET_Parabrisas     (hijos ocultos: Parabrisas_Grietas_1 / _2)
+│  ├─ DET_Capo
+│  └─ DET_PuertaTrasera
+├─ Camaras               CAM_Conductor, CAM_Pedales, CAM_Mapa
+├─ FX                    FX_Escape, FX_Radiador, FX_Motor, FX_Tornillos,
+│                        FX_Polvo_Parabrisas, FX_Chispas_DI/DD/TI/TD/Parachoques
+├─ COL_Chasis            colisión (caja, solo alambre)
+└─ COL_Cabina            colisión (caja, solo alambre)
+```
+
+**Reglas que el script de Godot da por hechas:**
+
+- **Prefijo `DET_`** marca a las piezas que se pueden desprender. Las letras **D/T** indican delantera o trasera e **I/D**, izquierda o derecha.
+- **El origen de cada pieza está en su punto de unión**, por eso la física se ve creíble:
+  - ruedas: en el centro del buje;
+  - capó: en la bisagra trasera, para que se abra hacia arriba;
+  - puerta trasera: en la bisagra de abajo;
+  - retrovisores y faros: donde se atornillan;
+  - pedales: en la bisagra del piso;
+  - volante: en el centro, con el eje de giro en su Z local.
+- **Ningún objeto tiene escala** (está aplicada a la malla). Así las `CollisionShape3D` no salen deformadas.
+- **Las Custom Properties de cada `DET_`** (`pieza_tipo`, `masa_kg`, `umbral_ms`, `fragilidad`, `umbral_romper_ms`) viajan como *extras* del glTF y el script las lee. Puedes ajustar la resistencia de cada pieza desde Blender (Propiedades del objeto → Custom Properties) sin tocar código. Si tu versión de Godot no importara los extras, el script deduce el tipo por el nombre y usa los valores de `DEFECTOS`.
+- Los `COL_*` son cajas simples. El script los convierte en formas convexas y los oculta.
+
+Si quieres editar la carrocería: las piezas sueltas originales se unieron en `Carroceria` e `Interior_Fijo`. Para cambiar algo, entra en modo Edición o separa por material (`P` → Por material).
+
+## 2. Exportar a Godot
+
+En Blender: **Archivo → Exportar → glTF 2.0 (.glb)**.
+
+- **Incluir:** Limitar a *colección activa* `Camioneta_TresMonos` (o selecciona `Camioneta` con sus hijos). Activa ✅ *Propiedades personalizadas*, ✅ *Cámaras* y ✅ *Luces puntuales*.
+- **Transformar:** ✅ *+Y arriba*.
+- **Malla:** ✅ *Aplicar modificadores*.
+- Guárdalo en tu proyecto, por ejemplo `res://modelos/camioneta.glb`.
+
+> Las grietas del parabrisas están ocultas en Blender. Si las exportas con *Solo visibles* activado no se incluyen, así que deja esa opción apagada.
+
+En Godot ya está todo armado: `pista_prueba.tscn` usa `escenas/camioneta.tscn` en lugar del coche de pruebas (que sigue en `escenas/carro.tscn`).
+Cuando vuelvas a exportar el `.glb` desde Blender, Godot lo reimporta en cuanto regresas a la ventana del editor.
+
+**Cómo está dividido el trabajo:**
+- `carro.gd` (en el `VehicleBody3D`) maneja: volante, pedales, marchas, clutch, vida, choque contra el techo y reinicio con R.
+- `DanosCamioneta` (nodo hijo) lee esas entradas y añade todo lo de la camioneta. Su vida es la misma `vida_actual` de `carro.gd`, así que el HUD de pruebas la muestra. Al reiniciar con R se vuelven a montar todas las piezas.
+
+| Acción | Tecla | Rol |
+|---|---|---|
+| volante | A / D o flechas | Conductor |
+| acelerar / frenar | W / S o flechas | Pedales |
+| clutch, subir / bajar marcha | Shift, E / Q | Pedales |
+| bocina / palanca de señas | H / G | Mapa (acciones `mapa_bocina`, `mapa_senal`) |
+| cambiar cámara (seguimiento → conductor → pedales → mapa) | C | pruebas |
+| cámara libre: el mouse gira alrededor del coche, la rueda acerca y aleja, clic derecho + arrastrar mueve el punto de mira, clic central lo recentra, Esc sale | V | pruebas |
+| reiniciar | R | pruebas |
+
+Las acciones de la bocina, la palanca y la cámara se crean solas al arrancar si no están en el Mapa de entrada.
+
+## 3. Interior en primera persona
+
+| Puesto | Cámara | Qué ve | Qué se anima |
+|---|---|---|---|
+| **Conductor** (izq., ciego) | `CAM_Conductor` (FOV 80°) | volante enorme con cinta, asiento con resortes rotos, velocímetro roto, cables, retrovisor interior | el volante gira ~1.3 vueltas al tope; la aguja del velocímetro salta y se atora |
+| **Pedales** (centro, sordo) | `CAM_Pedales` (mira 38° hacia abajo, FOV 85°) | pedales gigantes oxidados con resortes, manómetro, el camino por encima del tablero | los pedales giran en su bisagra (28°); los resortes se comprimen; la aguja del manómetro sigue al freno |
+| **Mapa** (der., mudo) | `CAM_Mapa` (FOV 80°) | portapapeles con mapa arrugado y marcador, brújula, bocina de aire, palanca de señas | la brújula oscila con resorte amortiguado; la pera de la bocina se aplasta; la palanca sale por la ventana (−85°) |
+
+Además, todos los puestos ven la guantera rota, la lona del techo colgando, los cables expuestos y los retrovisores laterales por las ventanas.
+
+**Limitaciones de cada rol:**
+
+- La pantalla negra del conductor todavía no está activada: va a depender de cómo armes la pantalla dividida o la red.
+- *Sordo* y *mudo* dependen de tu sistema de audio y voz. Por ejemplo, el jugador de pedales puede tener su propio bus de audio silenciado.
+- Para jugar en pantalla dividida, cada jugador necesita su propio `SubViewport` con la cámara de su rol. Por ahora la tecla C solo sirve para revisar las cámaras.
+
+## 4. Desgaste por el paso del tiempo
+
+Cada cuadro de física se resta vida (con `recibir_dano()` de `carro.gd`):
+
+```gdscript
+tasa = desgaste_base + desgaste_por_velocidad * velocidad + desgaste_por_acelerar * acelerador
+vida_actual -= tasa * delta
+```
+
+Con los valores por defecto, la camioneta dura unos **3 minutos** a fondo (15–20 m/s) sin chocar. Los choques restan aparte (`desgaste_por_impacto`).
+
+| Fase | Salud | Efectos |
+|---|---|---|
+| **1** | > 66 % | humo blanco leve en el escape, vibración sutil |
+| **2** | 33–66 % | humo gris, el motor tose (corta la potencia 0.35 s y suelta una bocanada), tornillos que saltan del tablero cada 3–7 s, el volante, el tablero y el capó tiemblan fuerte |
+| **3** | < 33 % | humo negro, el radiador echa vapor hacia el parabrisas, el retrovisor interior se afloja y bailotea, tos y tornillos cada 1–2 s, traqueteo extremo |
+| **0** | 0 | `carro.gd` marca el coche como destruido |
+
+El temblor (`intensidad_temblor`) crece con el daño al cuadrado y con la velocidad. Mueve el tablero, el volante, el retrovisor, la guantera, el portapapeles, el capó y las 3 cámaras.
+
+## 5. Choques y desprendimiento
+
+1. **Detección:** compara la velocidad del cuadro anterior con la actual mientras la carrocería toca algo, y toma del motor de física (Jolt) el punto de contacto con más impulso. La fuerza se mide como **cambio de velocidad en m/s**, así que no depende de la masa del vehículo. Los toques suaves con el suelo se ignoran.
+2. **Elegir las piezas:** se toman las piezas `DET_` del lado del golpe más cercanas al contacto (distancia ÷ `fragilidad`). Un golpe suave afecta a 1 pieza; uno fuerte, hasta 4.
+3. **Soltarla:** la pieza se re-parenta a un `RigidBody3D` nuevo en la escena, se le crean formas convexas y recibe la velocidad del vehículo más un `apply_impulse` hacia afuera y hacia arriba, con giro aleatorio. Durante 0.6 s no choca con la camioneta, para que no salga disparada desde adentro.
+
+| Pieza | Umbral | Comportamiento |
+|---|---|---|
+| Retrovisor | 2 m/s | sale despedido al rozar un muro |
+| Faro | 3 m/s | primero queda colgando de un `PinJoint3D` (cable) con la luz parpadeando; con el siguiente golpe, o si el primero es el doble de fuerte, sale volando y la luz se apaga |
+| Parachoques | 3.5 m/s | se suelta de un lado (queda colgado del extremo opuesto al golpe) y arrastra chispas; con otro golpe sale volando |
+| Capó | 4 m/s | se abre 80° tapando la vista y aletea; con otro golpe sale volando |
+| Puerta trasera | 4 m/s | se desprende rebotando |
+| Rueda | 6 m/s, golpe lateral | sale rebotando. Se borra su `VehicleWheel3D`, así que la esquina cae, arrastra metal con chispas y la camioneta jala hacia ese lado |
+| Parabrisas | 2.5 / 7 m/s (golpes frontales) | primero aparecen las grietas (2 niveles); con un golpe fuerte estalla en 30 fragmentos que entran a la cabina, queda el marco vacío y entra polvo con el viento |
+
+Los umbrales salen de las Custom Properties de Blender. Si no llegan, se usan los valores de `DEFECTOS` en `danos_camioneta.gd`. Desde otros scripts (explosiones, obstáculos) también puedes llamar `recibir_impacto(punto_global, fuerza)`.
+
+**Señales de `DanosCamioneta` para sonido y UI:** `fase_desgaste_cambiada`, `motor_tosio`, `tornillo_salto`, `pieza_desprendida(tipo, nombre)`, `pieza_danada(tipo, nombre, estado)`, `parabrisas_agrietado(nivel)`, `parabrisas_roto`, `bocina_tocada`, `senal_cambiada(alzada)`, `camara_cambiada(nombre)`. Las de vida y destrucción siguen siendo las de `carro.gd`.
+
+## 6. Deformación por choques (estilo GTA)
+
+`DanosCamioneta` abolla de verdad las mallas de `mallas_deformables` (por defecto `Carroceria`, `DET_Capo`, `DET_Parachoques_Del` y `DET_PuertaTrasera`):
+
+- **La fuerza se acumula durante todo el choque.** Un choque dura varios cuadros de física; se suma su fuerza en una ventana de 0.25 s y la abolladura se hace más honda mientras dura.
+- **Cómo se hunde:** los vértices dentro del radio del golpe se empujan hacia dentro del coche con caída suave, más un ruido fijo que los arruga. El ruido es igual para los vértices que comparten posición, así que la malla no se rompe.
+- **Límite:** ningún vértice se mueve más de `deformacion_max_total` (45 cm) aunque el coche choque muchas veces.
+- **Normales:** se recalculan después de cada abolladura, para que la luz marque los dobleces.
+- **Reparación:** al presionar R todo vuelve a la forma original.
+
+Ajustes en el Inspector (grupo *Deformación*):
+
+| Ajuste | Qué hace |
+|---|---|
+| `abolladura_por_ms` | hundimiento por cada m/s de golpe |
+| `abolladura_max` | hundimiento máximo de un solo choque |
+| `radio_base`, `radio_por_ms` | tamaño de la zona abollada |
+| `arrugado` | 0 = abolladura lisa, 1 = muy arrugada |
+| `altura_abolladura` | el contacto suele caer en la orilla baja de la colisión; la abolladura se centra a esta altura |
+
+También puedes llamar `abollar(punto_global, direccion, fuerza, profundidad)` desde otros scripts, por ejemplo para una explosión, y conectar la señal `abollado` para poner el sonido de metal.
+
+> **Para que una pieza se pueda abollar necesita vértices.** Si agregas piezas nuevas en Blender, subdivide sus caras grandes y agrega su nombre a `mallas_deformables`.
+
+## 7. Estilo visual
+
+- **Faros:** el brillo se controla desde `DanosCamioneta` → *Faros* en el Inspector (`energia_faros`, `alcance_faros`, `angulo_faros`, `brillo_lentes`). Esos valores se aplican al arrancar, sin importar lo que traiga el `.glb`. Si los subes, recuerda que el *glow* de la pista los hace ver todavía más brillantes.
+
+- Los colores son planos y el modelado es low-poly.
+- Con `estilo_toon = true`, `DanosCamioneta` cambia los materiales importados a sombreado *toon* y les agrega un contorno negro (`contorno.gdshader`), excepto al vidrio y a las luces.
+- Para acercarte más a Bombanana, puedes agregar texturas de óxido pintadas a mano en Blender. Los nombres de los materiales (`TM_*`) se mantienen al importar.
+
+## 8. Prueba automática
+
+Abre `pruebas/prueba_camioneta.tscn` y ejecútala con F6. La camioneta:
+
+1. arranca en 2ª y acelera hacia el muro de la pista;
+2. toma capturas exteriores y de las 3 cabinas;
+3. fuerza la fase 3 del desgaste;
+4. reinicia con R y comprueba que todo vuelve a su lugar;
+5. la avienta de costado contra el muro lateral.
+
+También toma una captura del motor sin el capó.
+
+Las imágenes y el `reporte.txt`, con cada pieza que se dañó, quedan en `pruebas/capturas/`. Resultado de la última prueba, chocando a 68 km/h de frente: el parabrisas se agrietó dos veces y estalló, el parachoques quedó colgando y salieron volando un faro y un retrovisor. Ninguna rueda se soltó, porque necesitan un golpe lateral. El capó, la parrilla y las salpicaderas quedaron abollados. El reporte incluye cada abolladura: malla, profundidad, vértices movidos y punto del golpe.

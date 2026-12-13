@@ -115,7 +115,7 @@ anchors_preset = 2
 anchor_top = 1.0
 anchor_bottom = 1.0
 offset_left = 16.0
-offset_top = -190.0
+offset_top = -250.0
 offset_right = 520.0
 offset_bottom = -16.0
 grow_vertical = 0
@@ -126,4 +126,6 @@ text = "CONDUCTOR:  A / D = volante
 PEDALES:  W = acelerar,  S = frenar
 Shift = clutch (mantener pisado)
 E = subir marcha,  Q = bajar marcha (con clutch)
-R = reiniciar coche"
+R = reiniciar coche
+V = cámara libre (mouse gira, rueda acerca, Esc sale)
+C = cambiar cámara,  H = bocina,  G = señal"

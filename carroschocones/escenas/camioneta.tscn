@@ -1,0 +1,40 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/carro.gd" id="1_carro"]
+[ext_resource type="PackedScene" path="res://modelos/camioneta.glb" id="2_modelo"]
+[ext_resource type="Script" path="res://scripts/danos_camioneta.gd" id="3_danos"]
+[ext_resource type="Script" path="res://scripts/camara_seguimiento.gd" id="4_camara"]
+[ext_resource type="Script" path="res://scripts/camara_libre.gd" id="5_libre"]
+
+[node name="Camioneta" type="VehicleBody3D"]
+mass = 1200.0
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, 0.7, 0)
+linear_damp_mode = 1
+linear_damp = 0.02
+script = ExtResource("1_carro")
+fuerza_motor = 3600.0
+fuerza_freno = 60.0
+freno_rodando = 2.5
+freno_motor = 8.0
+umbral_impacto = 4.0
+dano_por_impacto = 2.0
+
+[node name="Modelo" parent="." instance=ExtResource("2_modelo")]
+
+[node name="DanosCamioneta" type="Node" parent="." node_paths=PackedStringArray("modelo")]
+script = ExtResource("3_danos")
+modelo = NodePath("../Modelo")
+
+[node name="Camara" type="Camera3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 0.94, 0.34, 0, 0.34, -0.94, 0, 4, -9)
+current = true
+fov = 70.0
+script = ExtResource("4_camara")
+distancia = 9.0
+altura = 3.8
+altura_mirada = 1.4
+
+[node name="CamaraLibre" type="Camera3D" parent="."]
+fov = 60.0
+script = ExtResource("5_libre")

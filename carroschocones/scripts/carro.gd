@@ -130,9 +130,10 @@ var _transform_inicial: Transform3D
 var _material_quemado: StandardMaterial3D
 var _transforms_piezas: Dictionary = {}  # pieza -> Transform3D original
 
-@onready var _cabina: Node3D = $Cabina
-@onready var _marca_frente: Node3D = $MarcaFrente
-@onready var _humo: CPUParticles3D = $Humo
+# Opcionales: el coche de pruebas los tiene; la camioneta (camioneta.tscn) no.
+@onready var _cabina: Node3D = get_node_or_null("Cabina")
+@onready var _marca_frente: Node3D = get_node_or_null("MarcaFrente")
+@onready var _humo: CPUParticles3D = get_node_or_null("Humo")
 
 
 func _ready() -> void:
@@ -150,7 +151,8 @@ func _ready() -> void:
 	_material_quemado.roughness = 1.0
 
 	for pieza in [_cabina, _marca_frente]:
-		_transforms_piezas[pieza] = pieza.transform
+		if pieza:
+			_transforms_piezas[pieza] = pieza.transform
 
 
 func _physics_process(delta: float) -> void:
@@ -342,11 +344,14 @@ func _destruir() -> void:
 	# Cambio visual: todo se oscurece y las piezas se desprenden un poco.
 	for malla in _obtener_mallas():
 		malla.material_override = _material_quemado
-	_cabina.transform = _transforms_piezas[_cabina] \
-		* Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(18)).rotated(Vector3.RIGHT, deg_to_rad(-10)), Vector3(0.15, -0.12, 0))
-	_marca_frente.transform = _transforms_piezas[_marca_frente] \
-		* Transform3D(Basis(Vector3.RIGHT, deg_to_rad(70)), Vector3(0, -0.35, 0.1))
-	_humo.emitting = true
+	if _cabina:
+		_cabina.transform = _transforms_piezas[_cabina] \
+			* Transform3D(Basis(Vector3(0, 0, 1), deg_to_rad(18)).rotated(Vector3.RIGHT, deg_to_rad(-10)), Vector3(0.15, -0.12, 0))
+	if _marca_frente:
+		_marca_frente.transform = _transforms_piezas[_marca_frente] \
+			* Transform3D(Basis(Vector3.RIGHT, deg_to_rad(70)), Vector3(0, -0.35, 0.1))
+	if _humo:
+		_humo.emitting = true
 
 	destruido.emit()
 
@@ -356,7 +361,8 @@ func _restaurar_aspecto() -> void:
 		malla.material_override = null
 	for pieza in _transforms_piezas:
 		pieza.transform = _transforms_piezas[pieza]
-	_humo.emitting = false
+	if _humo:
+		_humo.emitting = false
 
 
 func _obtener_mallas() -> Array[MeshInstance3D]:
@@ -385,6 +391,12 @@ func reiniciar() -> void:
 	global_transform = _transform_inicial
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
+	# Con Jolt, cambiar global_transform no siempre teletransporta el cuerpo:
+	# se le dice directo al servidor de física.
+	var rid := get_rid()
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_TRANSFORM, _transform_inicial)
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_LINEAR_VELOCITY, Vector3.ZERO)
+	PhysicsServer3D.body_set_state(rid, PhysicsServer3D.BODY_STATE_ANGULAR_VELOCITY, Vector3.ZERO)
 	_velocidad_anterior = Vector3.ZERO
 	steering = 0.0
 	engine_force = 0.0
