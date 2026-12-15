@@ -12,6 +12,7 @@ extends Node3D
 const SkinDataScript := preload("res://scripts/personajes/skin_data.gd")
 const ColaReboteScript := preload("res://scripts/personajes/cola_rebote.gd")
 const DedosManoScript := preload("res://scripts/personajes/dedos_mano.gd")
+const MiradaCabezaScript := preload("res://scripts/personajes/mirada_cabeza.gd")
 
 signal skin_aplicada(skin: Resource)
 signal empezo_a_hablar
@@ -120,6 +121,7 @@ var esqueleto: Skeleton3D
 var animador: AnimationPlayer
 var cola: ColaReboteScript
 var dedos: DedosManoScript
+var mirada: MiradaCabezaScript
 var mallas := {}            # nombre -> MeshInstance3D
 var sockets := {}           # nombre -> Node3D (punto de anclaje dentro de un BoneAttachment3D)
 var _ranuras := {}          # MeshInstance3D -> PackedStringArray (ranura de cada superficie)
@@ -182,6 +184,9 @@ func _ready() -> void:
 	dedos = DedosManoScript.new()
 	dedos.name = "DedosMano"
 	esqueleto.add_child(dedos)
+	mirada = MiradaCabezaScript.new()
+	mirada.name = "MiradaCabeza"
+	esqueleto.add_child(mirada)
 	_listo = true
 	_aplicar_skin(skin)
 	_aplicar_rol(rol)
@@ -626,6 +631,15 @@ func panico(segundos := 1.5) -> void:
 		reproducir(ANIMACION_ROL.get(rol, "Idle_Sentado"))
 		for l in antes:
 			dedos.set_gesto(l, antes[l])
+
+
+# ================================================================= mirada
+## Hacia dónde mira el jugador (radianes): yaw + = a su izquierda, pitch + = arriba.
+## La cabeza lo sigue (con límite) para que los demás vean a dónde voltea. En red, manda estos dos números.
+func set_mirada(yaw: float, pitch: float) -> void:
+	if mirada:
+		mirada.yaw = yaw
+		mirada.pitch = pitch
 
 
 # ================================================================= manos (gestos para emotes)

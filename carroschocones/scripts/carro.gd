@@ -1,14 +1,14 @@
 extends VehicleBody3D
 ## Coche principal de "¡Tres Monos al Volante!".
 ##
-## Manejo arcade-mecánico: caja de cambios manual con clutch, motor con RPM
-## simuladas, vuelcos posibles y sistema de daño.
+## Manejo arcade sencillo (diseño original): solo dos pedales.
+##   W = acelerar.  S = frenar y, ya detenido, reversa.
+## Sin clutch ni cambios. Motor con RPM simuladas (HUD/sonido), vuelcos y daño.
 ##
 ## ARQUITECTURA MULTIJUGADOR
 ## Las entradas están separadas por rol. Cada rol solo escribe SUS variables:
 ##   - Rol 1, El Conductor .......... input_volante
-##   - Rol 2, El de los Pedales ..... input_pedales, input_clutch,
-##                                    input_subir_marcha, input_bajar_marcha
+##   - Rol 2, El de los Pedales ..... input_pedales
 ## La física solo LEE esas variables. Hoy las llena el teclado local
 ## (_leer_controles_locales); en red se desactiva controles_locales y las
 ## llena el código de red con lo que manda cada jugador.
@@ -21,8 +21,10 @@ extends VehicleBody3D
 
 signal vida_cambiada(vida_actual: float, vida_maxima: float)
 signal destruido
+## Se emite cuando el coche pasa de avanzar (1) a reversa (-1) o a detenido (0).
 signal marcha_cambiada(marcha: int)
-## Se emite cuando un cambio de marcha no entra (motivo = texto para el HUD).
+## Aviso corto para el HUD (se conserva por compatibilidad).
+@warning_ignore("unused_signal")
 signal cambio_rechazado(motivo: String)
 signal reiniciado
 
@@ -32,14 +34,14 @@ signal reiniciado
 
 const MARCHA_REVERSA := -1
 const MARCHA_NEUTRAL := 0
-const MARCHA_MAXIMA := 5
+const MARCHA_ADELANTE := 1
 
 # ---------------------------------------------------------------------------
 # AJUSTES (se cambian en el Inspector sin tocar el código)
 # ---------------------------------------------------------------------------
 
 @export_group("Motor")
-## Fuerza base del motor por cada rueda con tracción. Cada marcha la multiplica.
+## Fuerza base del motor por cada rueda con tracción.
 @export var fuerza_motor: float = 1300.0
 ## RPM del motor al ralentí (sin acelerar).
 @export var rpm_ralenti: float = 900.0
@@ -47,19 +49,19 @@ const MARCHA_MAXIMA := 5
 @export var rpm_maxima: float = 7000.0
 ## Qué tan rápido se abre/cierra el acelerador (por segundo). Más bajo = más progresivo.
 @export var respuesta_acelerador: float = 2.5
-## Freno que hace el motor al soltar el acelerador con una marcha metida.
+## Freno que hace el motor al soltar el acelerador.
 @export var freno_motor: float = 3.0
 
-@export_group("Caja de cambios")
-## Velocidad máxima de cada marcha, en km/h. Índice 0 = Reversa, 1..5 = marchas.
-@export var velocidades_marcha_kmh: Array[float] = [25.0, 40.0, 70.0, 100.0, 130.0, 155.0]
-## Multiplicador de fuerza de cada marcha. Índice 0 = Reversa, 1..5 = marchas.
-## Las marchas cortas empujan mucho; las largas corren mucho pero empujan poco.
-@export var fuerzas_marcha: Array[float] = [1.6, 1.9, 1.35, 1.0, 0.75, 0.6]
-## Cuánto hay que pisar el clutch (0..1) para que entre un cambio.
-@export var clutch_minimo_para_cambiar: float = 0.8
-## Solo se puede meter reversa por debajo de esta velocidad (km/h).
-@export var velocidad_max_para_reversa_kmh: float = 3.0
+@export_group("Velocidad")
+## Velocidad máxima hacia adelante, en km/h.
+@export var velocidad_max_kmh: float = 100.0
+## Velocidad máxima en reversa, en km/h.
+@export var velocidad_reversa_kmh: float = 22.0
+## Multiplicador de empuje (adelante). La reversa usa multiplicador_reversa.
+@export var multiplicador_fuerza: float = 1.45
+@export var multiplicador_reversa: float = 1.2
+## Por debajo de esta velocidad (km/h), mantener S ya no frena: echa reversa.
+@export var velocidad_para_reversa_kmh: float = 3.0
 
 @export_group("Frenos")
 ## Fuerza de frenado con el freno a fondo.
@@ -101,19 +103,14 @@ const MARCHA_MAXIMA := 5
 var input_volante: float = 0.0
 
 # --- Rol 2: El de los Pedales ---
-## Pedales: 1 = acelerador a fondo, 0 = nada, -1 = freno a fondo.
+## Pedales: 1 = acelerador a fondo, 0 = nada, -1 = freno a fondo (o reversa ya detenido).
 var input_pedales: float = 0.0
-## Clutch: 0 = suelto, 1 = pisado a fondo.
-var input_clutch: float = 0.0
-## Pulsos de cambio: se ponen en true UNA vez y la física los consume.
-var input_subir_marcha: bool = false
-var input_bajar_marcha: bool = false
 
 # ---------------------------------------------------------------------------
 # ESTADO (también lo leerán el HUD y la red)
 # ---------------------------------------------------------------------------
 
-## Marcha actual: -1 = R, 0 = N, 1..5.
+## Sentido actual: -1 = reversa, 0 = detenido/neutral, 1 = adelante. Lo decide la física.
 var marcha: int = MARCHA_NEUTRAL
 ## RPM simuladas del motor (para el HUD y, más adelante, el sonido).
 var rpm_actual: float = 0.0
@@ -161,14 +158,11 @@ func _physics_process(delta: float) -> void:
 
 	if esta_destruido:
 		# Destruido: ignora todas las entradas, motor apagado.
-		input_subir_marcha = false
-		input_bajar_marcha = false
 		engine_force = 0.0
 		brake = freno_rodando * 3.0
 		steering = move_toward(steering, 0.0, delta)
 		rpm_actual = move_toward(rpm_actual, 0.0, 4000.0 * delta)
 	else:
-		_procesar_cambios()
 		_aplicar_direccion(delta)
 		_aplicar_motor_y_frenos(delta)
 
@@ -187,55 +181,25 @@ func _leer_controles_locales() -> void:
 
 	# Rol 2: El de los Pedales
 	input_pedales = Input.get_axis("frenar", "acelerar")
-	input_clutch = Input.get_action_strength("clutch")
-	if Input.is_action_just_pressed("subir_marcha"):
-		input_subir_marcha = true
-	if Input.is_action_just_pressed("bajar_marcha"):
-		input_bajar_marcha = true
 
 	# Tecla de pruebas (no pertenece a ningún rol).
 	if Input.is_action_just_pressed("reiniciar_coche"):
 		reiniciar()
 
 
-# ---------------------------------------------------------------------------
-# CAJA DE CAMBIOS
-# ---------------------------------------------------------------------------
-
-func _procesar_cambios() -> void:
-	if input_subir_marcha:
-		_intentar_cambio(marcha + 1)
-	if input_bajar_marcha:
-		_intentar_cambio(marcha - 1)
-	# Los pulsos se consumen siempre, entren o no.
-	input_subir_marcha = false
-	input_bajar_marcha = false
-
-
-func _intentar_cambio(nueva_marcha: int) -> void:
-	nueva_marcha = clampi(nueva_marcha, MARCHA_REVERSA, MARCHA_MAXIMA)
-	if nueva_marcha == marcha:
-		return
-
-	if input_clutch < clutch_minimo_para_cambiar:
-		cambio_rechazado.emit("¡Pisa el clutch para cambiar!")
-		return
-
-	if nueva_marcha == MARCHA_REVERSA and obtener_velocidad_frontal() * 3.6 > velocidad_max_para_reversa_kmh:
-		cambio_rechazado.emit("¡CRRRK! Detén el coche para meter reversa")
-		return
-
-	marcha = nueva_marcha
-	marcha_cambiada.emit(marcha)
-
-
-## Texto de la marcha para el HUD: "R", "N" o "1".."5".
+## Texto del sentido para el HUD: "R", "N" o "D".
 func obtener_nombre_marcha() -> String:
 	if marcha == MARCHA_REVERSA:
 		return "R"
 	if marcha == MARCHA_NEUTRAL:
 		return "N"
-	return str(marcha)
+	return "D"
+
+
+func _poner_marcha(m: int) -> void:
+	if m != marcha:
+		marcha = m
+		marcha_cambiada.emit(marcha)
 
 
 # ---------------------------------------------------------------------------
@@ -254,58 +218,54 @@ func _aplicar_direccion(delta: float) -> void:
 func _aplicar_motor_y_frenos(delta: float) -> void:
 	var pedal_acelerador := maxf(input_pedales, 0.0)
 	var pedal_freno := maxf(-input_pedales, 0.0)
+	var v_kmh := obtener_velocidad_kmh()   # + adelante, - atrás
+
+	# Qué pide el pie: empujar hacia adelante, hacia atrás, o frenar.
+	var empuje := 0.0   # 1 = adelante, -1 = atrás
+	var freno_total := freno_rodando
+	if pedal_acelerador > 0.0:
+		if v_kmh < -velocidad_para_reversa_kmh:
+			freno_total += fuerza_freno * pedal_acelerador   # iba de reversa: primero frena
+		else:
+			empuje = pedal_acelerador
+	elif pedal_freno > 0.0:
+		if v_kmh > velocidad_para_reversa_kmh:
+			freno_total += fuerza_freno * pedal_freno         # frena
+		else:
+			empuje = -pedal_freno                             # detenido: reversa
+	else:
+		freno_total += freno_motor * 0.5
+
+	if empuje > 0.0:
+		_poner_marcha(MARCHA_ADELANTE)
+	elif empuje < 0.0:
+		_poner_marcha(MARCHA_REVERSA)
+	elif absf(v_kmh) < 1.0:
+		_poner_marcha(MARCHA_NEUTRAL)
 
 	# El acelerador se abre poco a poco: la potencia llega progresiva.
-	_acelerador = move_toward(_acelerador, pedal_acelerador, respuesta_acelerador * delta)
-
-	# Cuánto está conectado el motor a las ruedas (0 = clutch a fondo o neutral).
-	var conexion := 1.0 - clampf(input_clutch, 0.0, 1.0)
-	if marcha == MARCHA_NEUTRAL:
-		conexion = 0.0
+	_acelerador = move_toward(_acelerador, absf(empuje), respuesta_acelerador * delta)
 
 	var fuerza := 0.0
-	var freno_total := freno_rodando + fuerza_freno * pedal_freno
-	var rpm_objetivo := rpm_ralenti + _acelerador * (rpm_maxima - rpm_ralenti)  # motor en vacío
-
-	if marcha != MARCHA_NEUTRAL:
-		var indice := _indice_marcha()
-		var velocidad_max_marcha := velocidades_marcha_kmh[indice] / 3.6
-		# Proporción de RPM según la velocidad de las ruedas en esta marcha
-		# (0 = parado, 1 = tope de la marcha, >1 = pasado de vueltas).
-		var proporcion_rpm := absf(obtener_velocidad_frontal()) / velocidad_max_marcha
-
-		if conexion > 0.5:
-			# Con el clutch soltado, las RPM las marcan las ruedas.
-			rpm_objetivo = maxf(rpm_ralenti, proporcion_rpm * rpm_maxima)
-
-		if proporcion_rpm < 1.0:
-			fuerza = fuerza_motor * fuerzas_marcha[indice] * _curva_de_par(proporcion_rpm) * _acelerador * conexion
-		else:
-			# Pasado de vueltas (por ejemplo, bajar a 1ª yendo rápido): el motor frena.
-			freno_total += freno_motor * (proporcion_rpm - 1.0) * 10.0 * conexion
-
-		# Freno motor al soltar el acelerador (más fuerte en marchas cortas).
-		freno_total += freno_motor * fuerzas_marcha[indice] * (1.0 - _acelerador) * conexion
-
-		if marcha == MARCHA_REVERSA:
-			fuerza = -fuerza
+	var tope := velocidad_max_kmh if marcha != MARCHA_REVERSA else velocidad_reversa_kmh
+	var proporcion := clampf(absf(v_kmh) / tope, 0.0, 1.2)
+	if marcha == MARCHA_ADELANTE:
+		fuerza = fuerza_motor * multiplicador_fuerza * _curva_de_par(proporcion) * _acelerador
+	elif marcha == MARCHA_REVERSA:
+		fuerza = -fuerza_motor * multiplicador_reversa * _curva_de_par(proporcion) * _acelerador
 
 	engine_force = fuerza
 	brake = freno_total
+	var rpm_objetivo := rpm_ralenti + clampf(maxf(proporcion, _acelerador * 0.35), 0.0, 1.0) * (rpm_maxima - rpm_ralenti)
 	rpm_actual = lerpf(rpm_actual, rpm_objetivo, 1.0 - exp(-8.0 * delta))
 
 
-## Curva de par simplificada del motor según la proporción de RPM (0..1).
-## Empuja poco a bajas vueltas, mucho a medias y se cae cerca del corte.
-func _curva_de_par(proporcion_rpm: float) -> float:
-	if proporcion_rpm < 0.85:
-		return 0.3 + 0.7 * smoothstep(0.0, 0.6, proporcion_rpm)
-	return lerpf(1.0, 0.0, (proporcion_rpm - 0.85) / 0.15)
-
-
-func _indice_marcha() -> int:
-	# Reversa usa el índice 0 de las tablas; las marchas 1..5 usan su número.
-	return 0 if marcha == MARCHA_REVERSA else marcha
+## Empuje según la proporción de velocidad (0..1 del tope): arranca con ganas,
+## se mantiene y se cae cerca del tope para no pasarse.
+func _curva_de_par(proporcion: float) -> float:
+	if proporcion < 0.8:
+		return 0.8 + 0.2 * smoothstep(0.0, 0.3, proporcion)
+	return clampf(lerpf(1.0, 0.0, (proporcion - 0.8) / 0.2), 0.0, 1.0)
 
 
 # ---------------------------------------------------------------------------

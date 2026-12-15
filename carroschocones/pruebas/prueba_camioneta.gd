@@ -18,6 +18,9 @@ func _ready() -> void:
 	pista = PISTA.instantiate()
 	add_child(pista)
 	camioneta = pista.get_node("Camioneta")
+	# las pruebas necesitan ver por los ojos del conductor (en el juego real va a oscuras)
+	if camioneta.get_node_or_null("Tripulacion"):
+		camioneta.get_node("Tripulacion").conductor_a_oscuras = false
 	danos = camioneta.get_node("DanosCamioneta")
 	camioneta.controles_locales = false
 	danos.pieza_desprendida.connect(func(t, n): _escribir("  >> SE DESPRENDIO %s (%s)" % [n, t]))
@@ -106,8 +109,7 @@ func _correr() -> void:
 	libre.alternar()
 	_escribir("CAMARA LIBRE OK activa=%s" % libre.activa)
 
-	# a manejar: 2a marcha, acelerador a fondo, derecho hacia las cajas y el muro
-	camioneta.marcha = 2
+	# a manejar: acelerador a fondo, derecho hacia las cajas y el muro
 	camioneta.input_pedales = 1.0
 	camioneta.get_node("Camara").current = true
 	var t := 0.0

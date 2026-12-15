@@ -4,14 +4,14 @@ ROL 3 Personaje_Mapa anim=Idle_Sentado velocidad=1.00 expresion=neutral
 MANOS VOLANTE: true
 CAPTURA e01_expresiones_1
 CAPTURA e02_expresiones_2
-PARPADEOS EN 6 s: 2
+PARPADEOS EN 6 s: 1
 EXPRESIONES AUTOMATICAS AHORA: { 1: "neutral", 2: "neutral", 3: "neutral" }
 RADIO AGARRE 0.302
-VOLANTE izquierda (giro -187°): ["L: radio 0.399 fuera_plano 0.000", "R: radio 0.400 fuera_plano 0.000"]
+VOLANTE izquierda (giro -187°): ["L: radio 0.396 fuera_plano 0.003", "R: radio 0.395 fuera_plano 0.003"]
 CAPTURA e03_volante_izquierda
-VOLANTE recto (giro 0°): ["L: radio 0.396 fuera_plano 0.003", "R: radio 0.396 fuera_plano 0.003"]
+VOLANTE recto (giro 0°): ["L: radio 0.399 fuera_plano 0.000", "R: radio 0.399 fuera_plano 0.000"]
 CAPTURA e04_volante_recto
-VOLANTE derecha (giro 187°): ["L: radio 0.397 fuera_plano 0.002", "R: radio 0.397 fuera_plano 0.002"]
+VOLANTE derecha (giro 187°): ["L: radio 0.401 fuera_plano -0.001", "R: radio 0.401 fuera_plano -0.001"]
 CAPTURA e05_volante_derecha
 CAPTURA e06_primera_persona_volante
 CAPTURA e07_primera_persona_recto

@@ -1,0 +1,9 @@
+CAPTURA r01_aterrizando_trasera
+CAIDA 1.2 m | subida_max_llanta=0.050 (límite 0.05, holgura salpicadera ~0.08) | hundida_max=0.412 | flota_max=0.008 | carroceria_y=0.026
+CAPTURA r02_en_reposo_lado
+CAPTURA r03_reposo_trasera_cerca
+CAPTURA r04_reposo_delantera_cerca
+CAPTURA r05_frenon_delantera
+ACELERAR + FRENON + GIRO | subida_max_llanta=0.050 (límite 0.05, holgura salpicadera ~0.08) | hundida_max=0.376 | flota_max=0.011 | carroceria_y=1.653
+CAIDA 2 m | subida_max_llanta=0.050 (límite 0.05, holgura salpicadera ~0.08) | hundida_max=0.292 | flota_max=-0.017 | carroceria_y=1.064
+PRUEBA TERMINADA

@@ -1,5 +1,5 @@
   >> FASE 1
-REPORTE inicio | pos=(0.0, -0.1, 0.0) vel=0.0 km/h vida=99.7 fase=1 ruedas=4 | 
+REPORTE inicio | pos=(0.0, -0.1, 0.0) vel=0.1 km/h vida=99.7 fase=1 ruedas=4 | 
 PIEZAS 15 CAMARAS 4 DEFORMABLES [&"Carroceria", &"DET_Capo", &"DET_Parachoques_Del", &"DET_PuertaTrasera"]
 CAPTURA 01_exterior_frente
 CAPTURA 00_motor
@@ -16,54 +16,57 @@ CAPTURA 03_cabina_CAM_Mapa
 CAPTURA 09_camara_libre_frente
 CAPTURA 10_camara_libre_lado
 CAMARA LIBRE OK activa=false
-REPORTE t=3.0 | pos=(0.0, -0.1, 11.1) vel=37.9 km/h vida=98.6 fase=1 ruedas=4 | 
-REPORTE t=6.0 | pos=(-0.1, -0.1, 63.1) vel=68.0 km/h vida=97.0 fase=1 ruedas=4 | 
-REPORTE t=9.0 | pos=(-0.2, -0.1, 120.7) vel=68.5 km/h vida=95.2 fase=1 ruedas=4 | 
+REPORTE t=3.0 | pos=(0.0, -0.1, 30.2) vel=79.2 km/h vida=98.3 fase=1 ruedas=4 | 
+REPORTE t=6.0 | pos=(-0.1, -0.1, 107.4) vel=96.8 km/h vida=96.3 fase=1 ruedas=4 | 
 CAPTURA 04_antes_del_choque
-  >> ABOLLADO Carroceria prof=0.05 vertices=38 en (0.02, 1.11, 1.62)
-  >> ABOLLADO DET_Capo prof=0.05 vertices=417 en (0.02, 1.11, 1.62)
+  >> ABOLLADO Carroceria prof=0.08 vertices=640 en (0.02, 1.26, 1.32)
+  >> ABOLLADO DET_Capo prof=0.08 vertices=1420 en (0.02, 1.26, 1.32)
   >> VIDRIO AGRIETADO DET_Parabrisas nivel 1
-  >> DANADA DET_Faro_I (faro): colgando
-  >> ABOLLADO Carroceria prof=0.06 vertices=1574 en (-0.1, 0.95, 2.12)
-  >> ABOLLADO DET_Capo prof=0.06 vertices=393 en (-0.1, 0.95, 2.12)
-  >> ABOLLADO DET_Parachoques_Del prof=0.06 vertices=256 en (-0.1, 0.95, 2.12)
+  >> DANADA DET_Capo (capo): abierto
+  >> SE DESPRENDIO DET_Retrovisor_I (retrovisor)
+  >> ABOLLADO Carroceria prof=0.07 vertices=5230 en (-0.04, 0.95, 2.17)
+  >> ABOLLADO DET_Capo prof=0.07 vertices=635 en (-0.04, 0.95, 2.17)
+  >> ABOLLADO DET_Parachoques_Del prof=0.07 vertices=1040 en (-0.04, 0.95, 2.17)
   >> VIDRIO AGRIETADO DET_Parabrisas nivel 2
-  >> ABOLLADO Carroceria prof=0.05 vertices=2183 en (0.06, 0.95, 2.13)
-  >> ABOLLADO DET_Capo prof=0.05 vertices=463 en (0.06, 0.95, 2.13)
-  >> ABOLLADO DET_Parachoques_Del prof=0.05 vertices=324 en (0.06, 0.95, 2.13)
-  >> ABOLLADO Carroceria prof=0.12 vertices=1782 en (0.97, 0.95, 2.48)
-  >> ABOLLADO DET_Capo prof=0.12 vertices=243 en (0.97, 0.95, 2.48)
-  >> ABOLLADO DET_Parachoques_Del prof=0.12 vertices=368 en (0.97, 0.95, 2.48)
+  >> ABOLLADO Carroceria prof=0.08 vertices=6326 en (0.01, 0.95, 2.23)
+  >> ABOLLADO DET_Capo prof=0.08 vertices=1067 en (0.01, 0.95, 2.23)
+  >> ABOLLADO DET_Parachoques_Del prof=0.08 vertices=1320 en (0.01, 0.95, 2.23)
   >> VIDRIO ROTO DET_Parabrisas
   >> SE DESPRENDIO DET_Parabrisas (parabrisas)
-  >> SE DESPRENDIO DET_Faro_I (faro)
   >> DANADA DET_Parachoques_Del (parachoques): colgando
+  >> ABOLLADO Carroceria prof=0.05 vertices=7502 en (-0.1, 0.95, 2.5)
+  >> ABOLLADO DET_Capo prof=0.05 vertices=1907 en (-0.1, 0.95, 2.5)
+  >> ABOLLADO DET_Parachoques_Del prof=0.05 vertices=1944 en (-0.1, 0.95, 2.5)
+  >> SE DESPRENDIO DET_Parachoques_Del (parachoques)
+  >> SE DESPRENDIO DET_Faro_D (faro)
+  >> SE DESPRENDIO DET_Faro_I (faro)
+  >> SE DESPRENDIO DET_Retrovisor_D (retrovisor)
 CAPTURA 04b_fragmentos_cayendo
 CAPTURA 04c_fragmentos_suelo
-REPORTE despues_choque | pos=(-0.3, -0.1, 136.9) vel=0.0 km/h vida=86.2 fase=1 ruedas=4 | faro=SUELTA, parabrisas=SUELTA, parachoques=COLGANDO
+REPORTE despues_choque | pos=(-0.2, -0.1, 136.9) vel=0.0 km/h vida=70.4 fase=1 ruedas=4 | capo=ABIERTA, faro=SUELTA, faro=SUELTA, parabrisas=SUELTA, parachoques=SUELTA, retrovisor=SUELTA, retrovisor=SUELTA
 CAPTURA 05_despues_choque_frente
 CAPTURA 05b_frente_abollado
 CAPTURA 06_despues_choque_lado
 CAPTURA 07_conductor_despues
   >> FASE 3
-REPORTE fase3 | pos=(-0.3, -0.1, 134.7) vel=0.1 km/h vida=24.6 fase=3 ruedas=4 | faro=SUELTA, parabrisas=SUELTA, parachoques=COLGANDO
+REPORTE fase3 | pos=(-0.2, -0.1, 135.9) vel=0.0 km/h vida=24.6 fase=3 ruedas=4 | capo=ABIERTA, faro=SUELTA, faro=SUELTA, parabrisas=SUELTA, parachoques=SUELTA, retrovisor=SUELTA, retrovisor=SUELTA
 CAPTURA 08_fase3_humo
   >> FASE 1
-REPORTE reiniciada | pos=(0.0, -0.1, 0.0) vel=1.8 km/h vida=99.8 fase=1 ruedas=4 | 
+REPORTE reiniciada | pos=(0.0, -0.1, 0.0) vel=1.7 km/h vida=99.8 fase=1 ruedas=4 | 
 CAPTURA 11_reparada
-  >> ABOLLADO Carroceria prof=0.26 vertices=1538 en (1.04, 0.97, 0.05)
-  >> ABOLLADO DET_Capo prof=0.26 vertices=28 en (1.04, 0.97, 0.05)
+  >> ABOLLADO Carroceria prof=0.25 vertices=3501 en (1.04, 0.98, 0.03)
+  >> ABOLLADO DET_Capo prof=0.25 vertices=78 en (1.04, 0.98, 0.03)
   >> SE DESPRENDIO DET_Retrovisor_I (retrovisor)
   >> VIDRIO ROTO DET_Ventana_I
   >> SE DESPRENDIO DET_Ventana_I (ventana)
   >> VIDRIO ROTO DET_Ventana_Trasera
   >> SE DESPRENDIO DET_Ventana_Trasera (ventana)
-REPORTE golpe_lateral | pos=(28.4, -0.1, 40.0) vel=0.3 km/h vida=80.5 fase=1 ruedas=4 | retrovisor=SUELTA, ventana=SUELTA, ventana=SUELTA
+REPORTE golpe_lateral | pos=(28.4, -0.1, 40.0) vel=0.3 km/h vida=81.7 fase=1 ruedas=4 | retrovisor=SUELTA, ventana=SUELTA, ventana=SUELTA
 CAPTURA 12_golpe_lateral
 CAPTURA 13_golpe_lateral_atras
 CAPTURA 14_golpe_lateral_cerca
 CAPTURA 17_ventana_rota
-  >> ABOLLADO Carroceria prof=0.30 vertices=1949 en (1.0, 1.0, 0.0)
-  >> ABOLLADO DET_Capo prof=0.30 vertices=32 en (1.0, 1.0, 0.0)
+  >> ABOLLADO Carroceria prof=0.30 vertices=4520 en (1.0, 1.0, 0.0)
+  >> ABOLLADO DET_Capo prof=0.30 vertices=92 en (1.0, 1.0, 0.0)
 CAPTURA 15_abolladura_forzada
 PRUEBA TERMINADA

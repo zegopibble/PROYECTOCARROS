@@ -46,7 +46,7 @@ Todos los personajes comparten **un solo esqueleto y las mismas animaciones**, c
   | Asiento | Posición |
   |---|---|
   | Conductor | `(0.5, 0.70, -0.20)` |
-  | Pedales | `(0, 0.59, 0.13)` |
+  | Pedales | `(0, 0.59, -0.05)` (casi en línea con los otros) |
   | Mapa | `(-0.5, 0.70, -0.20)` |
 
 - **Manos y botas:**
@@ -207,3 +207,17 @@ p.set_dedos("L", [0.0, 0.0, 1.0, 1.0, 1.0])   # control fino: cierre de pulgar�
 - **Gestos:** `abierta`, `relajada` (la normal), `puno`, `agarrar`, `senalar`, `pulgar_arriba`, `paz`, `rock`, `ok` y `saludo`.
 - **Automáticos:** el conductor usa `agarrar` sobre el volante y en el pánico las manos se abren.
 - **Ajustes:** `doblez_1` / `doblez_2` (grados por falange), `factor_pulgar` y `velocidad`.
+
+## Primera persona de los 3 y mirar con el mouse
+
+| Tecla | Acción |
+|---|---|
+| **1 / 2 / 3** | ver por los ojos del conductor / pedales / mapa; ese pasa a ser tu jugador local (su micrófono y la tecla T son los tuyos) |
+| **C** | sigue recorriendo las cámaras como antes |
+| **Mouse** | mueve la cabeza; el mouse queda capturado al entrar a una cámara de cabina |
+| **Esc** | suelta el mouse; un clic lo vuelve a tomar |
+
+- **Límites:** 110° a cada lado, 50° arriba y 60° abajo (`mirar_lados`, `mirar_arriba`, `mirar_abajo` y `sensibilidad` en `Tripulacion`).
+- **La cabeza también gira:** `mirada_cabeza.gd` (lo agrega el controlador) voltea el hueso `Craneo` hasta 75° hacia donde mira el jugador, así los demás ven a dónde voltea.
+- **En red:** cada jugador manda su `yaw` y `pitch` y los demás llaman `personaje.set_mirada(yaw, pitch)`.
+- **Prueba:** `pruebas/prueba_mirada.tscn`.

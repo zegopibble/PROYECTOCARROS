@@ -16,6 +16,9 @@ func _ready() -> void:
 	var pista: Node3D = PISTA.instantiate()
 	add_child(pista)
 	camioneta = pista.get_node("Camioneta")
+	# las pruebas necesitan ver por los ojos del conductor (en el juego real va a oscuras)
+	if camioneta.get_node_or_null("Tripulacion"):
+		camioneta.get_node("Tripulacion").conductor_a_oscuras = false
 	camioneta.controles_locales = false
 	camioneta.freeze = true
 	trip = camioneta.get_node("Tripulacion")
@@ -89,12 +92,19 @@ func _correr() -> void:
 		for k in ["Carroceria", "Puerta", "Ventana", "Parabrisas", "Vidrio", "Techo", "Grieta", "grieta", "Marco", "Espejo", "Retrovisor_D", "Retrovisor_I"]:
 			if k in nm:
 				n.visible = false
+	await _foto("a06_frente_cabina", Vector3(0.0, 1.75, 1.9), Vector3(0.0, 1.3, -0.1), 50.0)
+	await _foto("a07_desde_arriba", Vector3(0.0, 3.2, 0.05), Vector3(0.0, 1.0, 0.0), 50.0)
 	await _foto("a01_lado_conductor", Vector3(1.9, 1.35, 0.0), Vector3(0.0, 1.0, 0.0), 55.0)
 	await _foto("a02_lado_mapa", Vector3(-1.9, 1.35, 0.0), Vector3(0.0, 1.0, 0.0), 55.0)
 	trip.personajes[1].visible = false
 	await _foto("a03_pedales_sueltos", Vector3(1.5, 1.25, 0.25), Vector3(0.0, 1.0, 0.2), 50.0)
+	var acel: Node3D = camioneta.find_child("Pedal_Acelerador", true, false)
+	var freno_n: Node3D = camioneta.find_child("Pedal_Freno", true, false)
+	var tope_a: Vector3 = camioneta.to_local(acel.global_transform * Vector3(0, 0.42, 0))
 	camioneta.input_pedales = 1.0
 	await _esperar(0.4)
+	var tope_a2: Vector3 = camioneta.to_local(acel.global_transform * Vector3(0, 0.42, 0))
+	_escribir("ACELERADOR suelto %s -> pisado %s (y baja: %s)" % [tope_a.snapped(Vector3.ONE * 0.01), tope_a2.snapped(Vector3.ONE * 0.01), tope_a2.y < tope_a.y])
 	await _foto("a04_pisa_acelerador", Vector3(1.5, 1.25, 0.25), Vector3(0.0, 1.0, 0.2), 50.0)
 	camioneta.input_pedales = -1.0
 	await _esperar(0.4)

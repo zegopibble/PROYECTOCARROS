@@ -1,0 +1,28 @@
+RUEDA DI contacto=true centro_y=0.490 nodo_rueda_y=0.434 punto_contacto_y=0.000 radio=0.49 compresion=-1.000
+RUEDA DD contacto=true centro_y=0.490 nodo_rueda_y=0.434 punto_contacto_y=0.000 radio=0.49 compresion=-1.000
+RUEDA TI contacto=true centro_y=0.490 nodo_rueda_y=0.437 punto_contacto_y=0.000 radio=0.49 compresion=-1.000
+RUEDA TD contacto=true centro_y=0.490 nodo_rueda_y=0.437 punto_contacto_y=0.000 radio=0.49 compresion=-1.000
+CAPTURA j01_ruedas_suelo_lado
+CAPTURA j02_salpicadera_estribo
+CAPTURA j03_estribo_abajo
+CAPTURA j04_pedales_frente
+CAPTURA j05_pedales_mira_abajo
+CAPTURA j06_pedales_pisa_acelerador
+CAPTURA j07_conductor_a_oscuras
+CAPTURA j08_conductor_debug_ve
+CAPTURA j09_mapa_frente
+CAPTURA j10_mapa_mira_arriba_bocina
+CAPTURA j11_conductor_mira_tablero_derecho
+SENAL antes: visible=false
+SENAL alzada: visible=true
+CAPTURA j12_senal_afuera
+CAPTURA j13_senal_desde_pedales_hud
+SENAL despues: alzada=false visible=false
+CAPTURA j14_sin_senal
+W 2.5s: 63.7 km/h sentido=D
+S 1.0s: 35.2 km/h sentido=D
+S 4.0s: -21.8 km/h sentido=R
+W otra vez 1.5s: 12.7 km/h sentido=D
+CAPTURA j15_hud_con_ayuda
+CAPTURA j16_hud_sin_ayuda
+PRUEBA TERMINADA

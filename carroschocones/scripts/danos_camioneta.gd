@@ -42,8 +42,17 @@ const DEFECTOS := {
 
 @export var modelo: Node3D
 @export_group("Ruedas")
-@export var radio_rueda := 0.45
+## Radio con el que la rueda pisa el suelo (= radio de la llanta del modelo, con dibujo).
+@export var radio_rueda := 0.49
+## Radio real de la llanta del modelo (con el dibujo): la malla se apoya a esta distancia del suelo.
+@export var radio_visual_llanta := 0.49
+## Lo más que la llanta puede subir respecto a su lugar en el modelo (m) al comprimirse la
+## suspensión; las salpicaderas tienen ~8 cm de holgura, así nunca las atraviesa.
+@export var subida_max_llanta := 0.05
 @export var suspension_reposo := 0.2
+## Cuánto más abajo (respecto a la carrocería) se cuelgan las ruedas. Sube la carrocería esa misma
+## distancia en reposo, para que cada llanta quede centrada en su salpicadera como en Blender.
+@export var bajar_ruedas := 0.12
 @export var suspension_recorrido := 0.25
 @export var suspension_rigidez := 32.0
 @export var suspension_fuerza_max := 30000.0
@@ -65,6 +74,8 @@ const DEFECTOS := {
 @export var arrastre_rueda_perdida := 3.5
 @export_group("Cabina")
 @export var giro_visual_volante := 2.6 * PI
+## Segundos que la paleta de señal se queda afuera de la ventana al presionar G.
+@export var segundos_senal := 1.6
 @export_group("Deformación")
 ## Abolla la carrocería alrededor de cada golpe (estilo GTA).
 @export var deformar := true
@@ -94,6 +105,8 @@ const DEFECTOS := {
 @export_group("Estilo")
 @export var estilo_toon := true
 @export var shader_contorno: Shader = preload("res://materiales/contorno.gdshader")
+## Intensidad del brillo de orilla (rim) del estilo caricatura.
+@export_range(0.0, 1.0) var rim_toon := 0.3
 @export var shader_vidrio: Shader = preload("res://materiales/vidrio.gdshader")
 @export_group("Vidrios")
 ## Fragmentos por metro cuadrado de vidrio roto.
@@ -104,6 +117,7 @@ const DEFECTOS := {
 var fase := 0
 var intensidad_temblor := 0.0
 var senal_alzada := false
+var _senal_id := 0
 
 var vehiculo: VehicleBody3D
 var piezas := {}            # Node3D -> Dictionary
@@ -273,7 +287,7 @@ func _crear_rueda(clave: String) -> void:
 	w.use_as_steering = clave.begins_with("D")
 	w.use_as_traction = clave.begins_with("T")
 	w.wheel_friction_slip = friccion_delantera if w.use_as_steering else friccion_trasera
-	w.position = (datos["pos"] as Vector3) + Vector3.UP * suspension_reposo
+	w.position = (datos["pos"] as Vector3) + Vector3.UP * (suspension_reposo - bajar_ruedas)
 	vehiculo.add_child(w)
 	var malla: Node3D = datos["malla"]
 	malla.get_parent().remove_child(malla)
@@ -371,6 +385,31 @@ func _process(delta: float) -> void:
 		return
 	_animar_cabina(delta)
 	_aplicar_temblor()
+	_asentar_llantas()
+
+
+## La llanta (malla) siempre pisa el suelo: se coloca a radio_visual_llanta del punto de contacto,
+## sin importar cuánto esté comprimida la suspensión (así no se ve hundida).
+func _asentar_llantas() -> void:
+	var arriba := vehiculo.global_basis.y.normalized()
+	for clave in ruedas:
+		var w: VehicleWheel3D = ruedas[clave]
+		var datos: Dictionary = _datos_rueda.get(clave, {})
+		var malla: Node3D = datos.get("malla")
+		if not is_instance_valid(w) or malla == null or malla.get_parent() != w:
+			continue
+		var ajuste := 0.0
+		if w.is_in_contact():
+			var d := (w.global_position - w.get_contact_point()).dot(arriba)
+			ajuste = clampf(radio_visual_llanta - d, -0.05, 0.12)
+		var actual: float = malla.get_meta("_ajuste", 0.0)
+		actual = lerpf(actual, ajuste, 0.5)
+		malla.set_meta("_ajuste", actual)
+		# nunca más arriba que su lugar del modelo + subida_max_llanta (para no atravesar la salpicadera)
+		var local := vehiculo.to_local(w.global_position + arriba * actual)
+		var reposo: Vector3 = datos["pos"]
+		local.y = minf(local.y, reposo.y + subida_max_llanta)
+		malla.global_position = vehiculo.to_global(local)
 
 
 func _leer_entrada_mapa() -> void:
@@ -436,7 +475,7 @@ func _aplicar_fase(f: int) -> void:
 	fase = f
 	var humo: GPUParticles3D = _fx.get("Escape")
 	if humo:
-		var col: Color = [Color(1, 1, 1, 0.35), Color(0.55, 0.55, 0.55, 0.55), Color(0.08, 0.08, 0.08, 0.8)][f - 1]
+		var col: Color = [Color(1, 1, 1, 0.55), Color(0.55, 0.55, 0.55, 0.7), Color(0.08, 0.08, 0.08, 0.85)][f - 1]
 		_color_particulas(humo, col)
 		humo.amount_ratio = [0.3, 0.65, 1.0][f - 1]
 	if _fx.get("Vapor"):
@@ -1028,8 +1067,9 @@ func _animar_cabina(delta: float) -> void:
 	var acel := _acelerador()
 	var freno := _freno()
 	_rotar_local(n_volante, "Z", -giro * giro_visual_volante)   # A = izquierda: contra las manecillas
-	_rotar_local(n_pedal_acel, "X", deg_to_rad(28.0) * acel)
-	_rotar_local(n_pedal_freno, "X", deg_to_rad(28.0) * freno)
+	# al pisar, el pedal baja (gira hacia el frente/abajo, no hacia el conductor)
+	_rotar_local(n_pedal_acel, "X", -deg_to_rad(28.0) * acel)
+	_rotar_local(n_pedal_freno, "X", -deg_to_rad(28.0) * freno)
 	if n_resorte_acel:
 		n_resorte_acel.scale.y = lerpf(1.0, 0.55, acel)
 	if n_resorte_freno:
@@ -1054,12 +1094,20 @@ func _animar_cabina(delta: float) -> void:
 		_rotar_local(n_retrovisor_int, "X", sin(_t * 9.0) * flojo)
 		n_retrovisor_int.transform.basis = n_retrovisor_int.transform.basis * Basis(Vector3.UP, sin(_t * 6.3) * flojo * 0.6)
 	if n_palanca:
+		# La paleta solo existe mientras se usa: sale por la ventana, se queda un momento y se guarda.
 		var ex := _extras(n_palanca)
-		var ang: float = ex.get("rot_senal_grados", -85.0) if senal_alzada else ex.get("rot_reposo_grados", 0.0)
-		var actual: float = n_palanca.get_meta("_ang", 0.0)
-		actual = lerpf(actual, deg_to_rad(ang), clampf(delta * 12.0, 0.0, 1.0))
+		var afuera := deg_to_rad(ex.get("rot_senal_grados", -85.0))
+		var asomada := afuera * 0.65   # ya fuera de la cabina, pero todavía girando
+		var actual: float = n_palanca.get_meta("_ang", asomada)
+		var meta_senal := afuera if senal_alzada else asomada
+		actual = lerpf(actual, meta_senal, clampf(delta * 12.0, 0.0, 1.0))
 		n_palanca.set_meta("_ang", actual)
-		_rotar_local(n_palanca, ex.get("eje_bisagra", "Y"), actual)
+		# al salir también gira sobre su palo para que la paleta quede de frente (se vea desde adelante y atrás)
+		var giro_palo := deg_to_rad(90.0) * clampf(actual / afuera, 0.0, 1.0)
+		_guardar_base(n_palanca)
+		n_palanca.transform.basis = (_base[n_palanca] as Transform3D).basis \
+			* Basis(_eje(ex.get("eje_bisagra", "Y")), actual) * Basis(Vector3.UP, giro_palo)
+		n_palanca.visible = senal_alzada or absf(actual - asomada) > deg_to_rad(4.0)
 
 
 func _aplicar_temblor() -> void:
@@ -1083,9 +1131,23 @@ func tocar_bocina() -> void:
 		tw.tween_property(n_bocina_pera, "scale", Vector3.ONE, 0.15).set_trans(Tween.TRANS_ELASTIC)
 
 
+## G: saca la paleta de señal por la ventana un momento (segundos_senal) y la vuelve a guardar.
+func mostrar_senal() -> void:
+	_senal_id += 1
+	var id := _senal_id
+	if n_palanca:
+		n_palanca.set_meta("_ang", deg_to_rad(_extras(n_palanca).get("rot_senal_grados", -85.0)) * 0.65)
+	senal_alzada = true
+	senal_cambiada.emit(true)
+	await get_tree().create_timer(segundos_senal).timeout
+	if id == _senal_id:
+		senal_alzada = false
+		senal_cambiada.emit(false)
+
+
+## Compatibilidad: antes la señal se dejaba alzada; ahora siempre es un aviso breve.
 func alternar_senal() -> void:
-	senal_alzada = not senal_alzada
-	senal_cambiada.emit(senal_alzada)
+	mostrar_senal()
 
 
 # ================================================================= cámaras
@@ -1111,7 +1173,7 @@ func siguiente_camara() -> void:
 
 # ================================================================= partículas
 func _crear_efectos() -> void:
-	_fx["Escape"] = _particulas("FX_Escape", 40, 2.2, Color(1, 1, 1, 0.35), 0.5, Vector3(0, 2.0, 0), 15.0, Vector3(0, 0.6, 0), true)
+	_fx["Escape"] = _particulas("FX_Escape", 40, 2.2, Color(1, 1, 1, 0.55), 0.45, Vector3(0, 2.0, 0), 15.0, Vector3(0, 0.6, 0), true)
 	_fx["Tos"] = _particulas("FX_Escape", 25, 1.2, Color(0.2, 0.2, 0.2, 0.9), 0.8, Vector3(0, 3.5, 0), 35.0, Vector3(0, 0.3, 0), false, true)
 	_fx["Tos_Motor"] = _particulas("FX_Motor", 15, 1.0, Color(0.3, 0.3, 0.3, 0.7), 0.6, Vector3(0, 2.0, 0), 45.0, Vector3.ZERO, false, true)
 	_fx["Vapor"] = _particulas("FX_Radiador", 60, 1.6, Color(0.95, 0.95, 0.95, 0.6), 0.9, Vector3(0, 2.2, -2.0), 25.0, Vector3(0, 0.5, 0), false)
@@ -1142,8 +1204,24 @@ func _particulas(marcador: String, cantidad: int, vida: float, color: Color, tam
 	pm.scale_min = 0.6
 	pm.scale_max = 1.0
 	var crece := Curve.new()
-	crece.add_point(Vector2(0, 0.4))
-	crece.add_point(Vector2(1, 0.2 if brilla else 1.0))
+	if brilla:
+		crece.add_point(Vector2(0, 1.0))
+		crece.add_point(Vector2(1, 0.2))
+	else:
+		# bolitas de humo: nacen chiquitas, se inflan rápido y siguen creciendo despacio
+		crece.max_value = 1.4
+		crece.add_point(Vector2(0.0, 0.25))
+		crece.add_point(Vector2(0.18, 0.85), 2.0, 2.0)
+		crece.add_point(Vector2(1.0, 1.3))
+		pm.angle_min = 0.0
+		pm.angle_max = 360.0
+		pm.angular_velocity_min = -35.0
+		pm.angular_velocity_max = 35.0
+		pm.damping_min = 0.6
+		pm.damping_max = 1.2
+		pm.turbulence_enabled = true
+		pm.turbulence_noise_strength = 0.35
+		pm.turbulence_noise_scale = 2.5
 	var ct := CurveTexture.new()
 	ct.curve = crece
 	pm.scale_curve = ct
@@ -1155,6 +1233,7 @@ func _particulas(marcador: String, cantidad: int, vida: float, color: Color, tam
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.vertex_color_use_as_albedo = true
+	m.albedo_texture = _textura_bolita(brilla)
 	if brilla:
 		m.emission_enabled = true
 		m.emission = color
@@ -1166,11 +1245,47 @@ func _particulas(marcador: String, cantidad: int, vida: float, color: Color, tam
 	return gp
 
 
+## Textura circular suave (blanco/gris -> transparente) para que las partículas sean bolitas
+## caricaturescas en vez de cuadros. Se crea una vez y se comparte.
+static var _tex_humo: GradientTexture2D
+static var _tex_chispa: GradientTexture2D
+
+
+func _textura_bolita(chispa := false) -> GradientTexture2D:
+	if chispa and _tex_chispa:
+		return _tex_chispa
+	if not chispa and _tex_humo:
+		return _tex_humo
+	var g := Gradient.new()
+	if chispa:
+		g.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.8), Color(1, 1, 1, 0)])
+	else:
+		# centro claro, borde un poco más gris (volumen de caricatura) y orilla suave
+		g.offsets = PackedFloat32Array([0.0, 0.45, 0.68, 0.82, 1.0])
+		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(0.97, 0.97, 0.97, 1), Color(0.82, 0.82, 0.85, 0.95),
+			Color(0.75, 0.75, 0.78, 0.45), Color(0.75, 0.75, 0.78, 0.0)])
+	var t := GradientTexture2D.new()
+	t.gradient = g
+	t.fill = GradientTexture2D.FILL_RADIAL
+	t.fill_from = Vector2(0.5, 0.5)
+	t.fill_to = Vector2(1.0, 0.5)
+	t.width = 128
+	t.height = 128
+	if chispa:
+		_tex_chispa = t
+	else:
+		_tex_humo = t
+	return t
+
+
 func _color_particulas(gp: GPUParticles3D, color: Color) -> void:
 	var pm := gp.process_material as ParticleProcessMaterial
 	var g := Gradient.new()
-	g.set_color(0, color)
-	g.set_color(1, Color(color.r, color.g, color.b, 0.0))
+	# se mantiene casi opaco la mayor parte de la vida y se desvanece al final
+	g.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
+	g.colors = PackedColorArray([color, Color(color.r, color.g, color.b, color.a * 0.85),
+		Color(color.r, color.g, color.b, 0.0)])
 	var gt := GradientTexture1D.new()
 	gt.gradient = g
 	pm.color_ramp = gt
@@ -1200,6 +1315,19 @@ func _aplicar_estilo_toon() -> void:
 			hechos[m] = true
 			m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 			m.specular_mode = BaseMaterial3D.SPECULAR_TOON
+			# texturas horneadas nítidas aun viéndolas de lado (cofre, tablero, tapete)
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			if m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not m.emission_enabled:
+				# brillo de orilla tipo caricatura: da volumen y evita el plástico plano
+				m.rim_enabled = true
+				m.rim = rim_toon
+				m.rim_tint = 0.65
+				if m.metallic < 0.5:
+					m.roughness = maxf(m.roughness, 0.45)
+			# piezas oscuras (goma, plástico, metal negro): sin reflejo azul del cielo
+			if m.albedo_texture == null and m.albedo_color.get_luminance() < 0.2:
+				m.metallic = minf(m.metallic, 0.15)
+				m.roughness = maxf(m.roughness, 0.65)
 			if contorno and m.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and not m.emission_enabled:
 				m.next_pass = contorno
 

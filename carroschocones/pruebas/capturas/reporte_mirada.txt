@@ -1,0 +1,8 @@
+CAPTURA m01_conductor_frente  camara=CAM_Conductor jugador_local=1 primera_persona=[true, false, false]
+CAPTURA m02_pedales_frente  camara=CAM_Pedales jugador_local=2 primera_persona=[false, true, false]
+CAPTURA m03_mapa_frente  camara=CAM_Mapa jugador_local=3 primera_persona=[false, false, true]
+CAPTURA m04_pedales_mira_izquierda  camara=CAM_Pedales jugador_local=2 primera_persona=[false, true, false]
+CAPTURA m05_mapa_mira_derecha  camara=CAM_Mapa jugador_local=3 primera_persona=[false, false, true]
+CAPTURA m06_conductor_mira_al_mapa  camara=CAM_Conductor jugador_local=1 primera_persona=[true, false, false]
+CAPTURA m07_afuera_conductor_volteando  camara=@Camera3D@15 jugador_local=1 primera_persona=[false, false, false]
+PRUEBA TERMINADA

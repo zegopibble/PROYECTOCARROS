@@ -1,30 +1,51 @@
 extends CanvasLayer
-## HUD temporal para probar el coche: velocidad, marcha, RPM, clutch y vida.
+## HUD temporal para probar el coche: velocidad, sentido (adelante / reversa), vida,
+## aviso de la señal del navegante y la ayuda de controles (Tab la oculta / muestra).
 ## No es el HUD final del juego (cada rol tendrá su propia pantalla).
 
 ## El coche que se muestra. Se asigna en el Inspector.
 @export var carro: VehicleBody3D
+## La ayuda de controles empieza visible.
+@export var ayuda_visible := true
 
 @onready var _velocidad: Label = %Velocidad
 @onready var _marcha: Label = %Marcha
 @onready var _rpm: ProgressBar = %BarraRPM
-@onready var _rpm_texto: Label = %RPM
-@onready var _clutch: Label = %Clutch
 @onready var _vida_texto: Label = %VidaTexto
 @onready var _vida: ProgressBar = %BarraVida
 @onready var _aviso_cambio: Label = %AvisoCambio
+@onready var _aviso_senal: Label = %AvisoSenal
 @onready var _aviso_destruido: Label = %AvisoDestruido
+@onready var _ayuda: Control = %Ayuda
+@onready var _pista_ayuda: Label = %PistaAyuda
 
 var _tiempo_aviso: float = 0.0
+const SENTIDO := {-1: "Reversa", 0: "Detenido", 1: "Adelante"}
 
 
 func _ready() -> void:
 	_aviso_cambio.visible = false
+	_aviso_senal.visible = false
 	_aviso_destruido.visible = false
+	_poner_ayuda(ayuda_visible)
 	if carro:
 		carro.cambio_rechazado.connect(_on_cambio_rechazado)
 		carro.destruido.connect(func(): _aviso_destruido.visible = true)
 		carro.reiniciado.connect(func(): _aviso_destruido.visible = false)
+		var danos := carro.get_node_or_null("DanosCamioneta")
+		if danos and danos.has_signal("senal_cambiada"):
+			danos.senal_cambiada.connect(func(alzada: bool): _aviso_senal.visible = alzada)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_TAB:
+		_poner_ayuda(not _ayuda.visible)
+		get_viewport().set_input_as_handled()
+
+
+func _poner_ayuda(si: bool) -> void:
+	_ayuda.visible = si
+	_pista_ayuda.visible = not si
 
 
 func _process(delta: float) -> void:
@@ -32,17 +53,13 @@ func _process(delta: float) -> void:
 		return
 
 	_velocidad.text = "%d km/h" % roundi(absf(carro.obtener_velocidad_kmh()))
-	_marcha.text = "Marcha: %s" % carro.obtener_nombre_marcha()
+	_marcha.text = SENTIDO.get(carro.marcha, "")
+	_marcha.modulate = Color(1, 0.75, 0.3) if carro.marcha == -1 else Color.WHITE
 
 	_rpm.max_value = carro.rpm_maxima
 	_rpm.value = carro.rpm_actual
-	_rpm_texto.text = "RPM: %d" % roundi(carro.rpm_actual)
-	# La barra de RPM se pone roja cerca del corte.
+	# La barra del motor se pone roja cerca del tope.
 	_rpm.modulate = Color(1, 0.3, 0.3) if carro.rpm_actual > carro.rpm_maxima * 0.85 else Color.WHITE
-
-	var pisado: bool = carro.input_clutch >= carro.clutch_minimo_para_cambiar
-	_clutch.text = "Clutch: PISADO" if pisado else "Clutch: suelto"
-	_clutch.modulate = Color(0.4, 1, 0.4) if pisado else Color(1, 1, 1, 0.6)
 
 	_vida.max_value = carro.vida_maxima
 	_vida.value = carro.vida_actual

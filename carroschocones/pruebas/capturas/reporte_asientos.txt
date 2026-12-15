@@ -2,15 +2,18 @@ CON CAM_Conductor: [true, false, false]
 CON CamaraLibre:   [false, false, false]
 CON CAM_Pedales:   [false, true, false]
 CON camara de prueba: [false, false, false]
-ROL 1: ["Mano_L (0.8, 1.42, 0.16)", "Mano_R (0.2, 1.46, 0.19)", "Pie_L (0.6, 0.92, 0.01)", "Pie_R (0.4, 0.93, 0.0)"]
-ROL 2: ["Mano_L (0.15, 1.0, 0.35)", "Mano_R (-0.15, 0.99, 0.35)", "Pie_L (0.1, 0.81, 0.34)", "Pie_R (-0.1, 0.81, 0.35)"]
-ROL 3: ["Mano_L (-0.35, 1.11, 0.01)", "Mano_R (-0.65, 1.11, 0.02)", "Pie_L (-0.4, 0.93, -0.01)", "Pie_R (-0.6, 0.91, 0.04)"]
-Pedal_Freno en (0.15, 0.72, 0.66) (MeshInstance3D, hijos 0)
-Pedal_Acelerador en (-0.15, 0.72, 0.66) (MeshInstance3D, hijos 0)
-APOYO pies (local pedal): { "L": (0.0025, 0.417704, 0.011852), "R": (0.0025, 0.549704, 0.011852) }  listo=true activo=true
+ROL 1: ["Mano_L (0.65, 1.1, 0.02)", "Mano_R (0.35, 1.1, 0.02)", "Pie_L (0.6, 0.92, 0.02)", "Pie_R (0.4, 0.92, 0.02)"]
+ROL 2: ["Mano_L (0.15, 0.99, 0.17)", "Mano_R (-0.15, 0.99, 0.17)", "Pie_L (0.1, 0.81, 0.17)", "Pie_R (-0.1, 0.81, 0.17)"]
+ROL 3: ["Mano_L (-0.35, 1.1, 0.02)", "Mano_R (-0.65, 1.1, 0.02)", "Pie_L (-0.4, 0.92, 0.02)", "Pie_R (-0.6, 0.92, 0.02)"]
+Pedal_Freno en (0.15, 0.72, 0.66) (MeshInstance3D, hijos 1)
+Pedal_Acelerador en (-0.15, 0.72, 0.66) (MeshInstance3D, hijos 1)
+APOYO pies (local pedal): { "L": (0.0025, 0.417704, -0.078803), "R": (0.0025, 0.549704, -0.078803) }  listo=true activo=true
+CAPTURA a06_frente_cabina
+CAPTURA a07_desde_arriba
 CAPTURA a01_lado_conductor
 CAPTURA a02_lado_mapa
 CAPTURA a03_pedales_sueltos
+ACELERADOR suelto (-0.15, 1.05, 0.4) -> pisado (-0.15, 0.89, 0.28) (y baja: true)
 CAPTURA a04_pisa_acelerador
 CAPTURA a05_pisa_freno
 PRUEBA TERMINADA

@@ -17,6 +17,9 @@ func _ready() -> void:
 	var pista: Node3D = PISTA.instantiate()
 	add_child(pista)
 	camioneta = pista.get_node("Camioneta")
+	# las pruebas necesitan ver por los ojos del conductor (en el juego real va a oscuras)
+	if camioneta.get_node_or_null("Tripulacion"):
+		camioneta.get_node("Tripulacion").conductor_a_oscuras = false
 	camioneta.controles_locales = false
 	camioneta.freeze = true
 	trip = camioneta.get_node("Tripulacion")

@@ -16,8 +16,16 @@ sky_material = SubResource("Mat_cielo")
 background_mode = 2
 sky = SubResource("Cielo")
 ambient_light_source = 3
+ambient_light_color = Color(0.92, 0.86, 0.78, 1)
+ambient_light_sky_contribution = 0.45
 tonemap_mode = 2
+ssao_enabled = true
+ssao_radius = 0.6
+ssao_intensity = 1.6
 glow_enabled = true
+adjustment_enabled = true
+adjustment_contrast = 1.05
+adjustment_saturation = 1.05
 
 [sub_resource type="BoxShape3D" id="Forma_suelo"]
 size = Vector3(1000, 1, 1000)

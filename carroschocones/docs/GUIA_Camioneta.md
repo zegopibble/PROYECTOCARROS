@@ -9,7 +9,7 @@ Cómo está hecha la camioneta en Blender, cómo se integra en el proyecto `carr
 | `escenas/camioneta.tscn` | la camioneta lista para usar: `VehicleBody3D` con `carro.gd`, el modelo, `DanosCamioneta` y la cámara de seguimiento |
 | `scripts/danos_camioneta.gd` | componente: ruedas y colisiones desde el modelo, desgaste por tiempo, piezas que se desprenden, cabina animada, cámaras |
 | `scripts/camara_libre.gd` | cámara libre para revisar el coche (tecla V), hija de la camioneta |
-| `scripts/carro.gd` | tu script de manejo (marchas, clutch, RPM, vida). Solo se hicieron opcionales `Cabina`, `MarcaFrente` y `Humo` |
+| `scripts/carro.gd` | tu script de manejo (W acelerar, S frenar / reversa, RPM simuladas, vida). Solo se hicieron opcionales `Cabina`, `MarcaFrente` y `Humo` |
 | `materiales/contorno.gdshader` | contorno negro de caricatura |
 | `pruebas/prueba_camioneta.tscn` | prueba automática: maneja sola contra el muro, toma capturas y escribe `pruebas/capturas/reporte.txt` |
 
@@ -87,15 +87,17 @@ En Godot ya está todo armado: `pista_prueba.tscn` usa `escenas/camioneta.tscn` 
 Cuando vuelvas a exportar el `.glb` desde Blender, Godot lo reimporta en cuanto regresas a la ventana del editor.
 
 **Cómo está dividido el trabajo:**
-- `carro.gd` (en el `VehicleBody3D`) maneja: volante, pedales, marchas, clutch, vida, choque contra el techo y reinicio con R.
+- `carro.gd` (en el `VehicleBody3D`) maneja: volante, pedales (solo W y S, sin clutch ni cambios), vida, choque contra el techo y reinicio con R. S frena mientras avanzas; ya detenido (menos de 3 km/h) sigue apretado y echa reversa. W frena primero si ibas de reversa. Ajustes: `velocidad_max_kmh`, `velocidad_reversa_kmh`, `multiplicador_fuerza`, `velocidad_para_reversa_kmh`.
 - `DanosCamioneta` (nodo hijo) lee esas entradas y añade todo lo de la camioneta. Su vida es la misma `vida_actual` de `carro.gd`, así que el HUD de pruebas la muestra. Al reiniciar con R se vuelven a montar todas las piezas.
 
 | Acción | Tecla | Rol |
 |---|---|---|
 | volante | A / D o flechas | Conductor |
-| acelerar / frenar | W / S o flechas | Pedales |
-| clutch, subir / bajar marcha | Shift, E / Q | Pedales |
-| bocina / palanca de señas | H / G | Mapa (acciones `mapa_bocina`, `mapa_senal`) |
+| acelerar / frenar (y reversa ya detenido) | W / S o flechas | Pedales |
+| bocina / paleta de señal | H / G | Mapa (acciones `mapa_bocina`, `mapa_senal`) |
+| primera persona conductor / pedales / mapa | 1 / 2 / 3 | pruebas |
+| quitar / poner la pantalla negra del conductor | B | pruebas (debug) |
+| ocultar / mostrar la ayuda de controles | Tab | HUD |
 | cambiar cámara (seguimiento → conductor → pedales → mapa) | C | pruebas |
 | cámara libre: el mouse gira alrededor del coche, la rueda acerca y aleja, clic derecho + arrastrar mueve el punto de mira, clic central lo recentra, Esc sale | V | pruebas |
 | reiniciar | R | pruebas |
@@ -114,7 +116,10 @@ Además, todos los puestos ven la guantera rota, la lona del techo colgando, los
 
 **Limitaciones de cada rol:**
 
-- La pantalla negra del conductor todavía no está activada: va a depender de cómo armes la pantalla dividida o la red.
+- **Conductor a oscuras:** `Tripulacion.conductor_a_oscuras` (activado por defecto) pone una capa negra cuando miras por los ojos del conductor; el HUD sigue encima. B la quita/pone mientras pruebas. Las pruebas automáticas la apagan.
+- **Cámara de pedales:** va a una altura fija (`altura_camara_pedales` = 1.62) porque ese personaje se sienta más bajo; ve el parabrisas por encima del tablero y, mirando hacia abajo con el mouse, sus botas sobre los pedales.
+- **Paleta de señal (G):** ya no está clavada en la cabina. Está oculta y solo sale por la ventana del navegante `segundos_senal` (1.6 s), girando para quedar de frente; el HUD muestra "¡SEÑAL!" mientras está afuera.
+- **Bocina de aire:** chica, colgada del marco superior del parabrisas mirando hacia adelante; la pera roja cuelga junto a ella (el código la sigue aplastando con H).
 - *Sordo* y *mudo* dependen de tu sistema de audio y voz. Por ejemplo, el jugador de pedales puede tener su propio bus de audio silenciado.
 - Para jugar en pantalla dividida, cada jugador necesita su propio `SubViewport` con la cámara de su rol. Por ahora la tecla C solo sirve para revisar las cámaras.
 
@@ -189,15 +194,27 @@ También puedes llamar `abollar(punto_global, direccion, fuerza, profundidad)` d
 
 - **Faros:** el brillo se controla desde `DanosCamioneta` → *Faros* en el Inspector (`energia_faros`, `alcance_faros`, `angulo_faros`, `brillo_lentes`). Esos valores se aplican al arrancar, sin importar lo que traiga el `.glb`. Si los subes, recuerda que el *glow* de la pista los hace ver todavía más brillantes.
 
-- Los colores son planos y el modelado es low-poly.
-- Con `estilo_toon = true`, `DanosCamioneta` cambia los materiales importados a sombreado *toon* y les agrega un contorno negro (`contorno.gdshader`), excepto al vidrio y a las luces.
-- Para acercarte más a Bombanana, puedes agregar texturas de óxido pintadas a mano en Blender. Los nombres de los materiales (`TM_*`) se mantienen al importar.
+- **Pintura horneada:** `Carroceria`, `DET_Capo` y `DET_PuertaTrasera` usan una pintura procedural (Noise + ColorRamp + Bevel + AO) con óxido orgánico, bordes despintados, suciedad abajo y parches de retoque. Se hornea a PNG de color y rugosidad con `blender/arte_exterior.py` (`blender/texturas/*_Color.png`, `*_Rugosidad.png`) y viaja empacada dentro del `.glb` (materiales `TM_Carroceria_Pintura`, `TM_Capo_Pintura`, `TM_PuertaTrasera_Pintura`). Para cambiar el óxido: ajusta los nodos en `material_pintura()` y vuelve a hornear.
+- **Volumen:** la carrocería, cofre, caja, defensa, tablero y asientos tienen modificador *Bevel* + *Smooth by Angle*; se aplican al exportar (`export_apply=True`).
+- **Detalles (`blender/camioneta_detalles.py`):** todo lo nuevo son objetos `ART_*` hijos de nodos existentes; no se renombró, movió ni re-pivoteó nada (se verificó que los 86 nodos originales conservan nombre y transform).
+  - Exterior: `ART_Rueda_XX_Detalle` (dibujo de la llanta + birlos, gira y vuela con la rueda), `ART_Faro_X_Detalle` (reflector, foco, lente abombado `TM_Vidrio_Faro`, bisel), `ART_Rejilla` (rejilla tipo panal con fondo negro), `ART_Manijas_Exterior`, `ART_Empaques_Goma` (ventanas, parabrisas y ventana trasera).
+  - Interior: `ART_Tablero_Detalle` (visera curva, radio con perillas y botones, interruptores, ahogador, forro de la columna, palanca de direccionales, cables), carátulas con números (`TM_Dial_*`), `ART_Volante_Detalle` (claxon y cinta aislante; gira con el volante), `ART_Pedal_*_Varilla`, `ART_Pedales_Piso` (tapete de hule y fuelles), freno con textura antiderrapante, mapa dibujado en `TM_Papel_Mapa`, `ART_Cabina_Detalle` (techo con tapiz, luz de techo, agarradera del navegante, puertas por dentro con descansabrazos, manija, manivela y seguro) y `ART_Asientos_Costuras` (costuras, pespuntes y un resorte salido). Las texturas dibujadas están en `blender/texturas/`.
+  - Reglas: no nombres nada nuevo `DET_*`, `Cable_*` ni `*Grietas*` (el código busca esos patrones), y los hijos de los pedales no deben pasar de la parte de arriba del pedal (`pies_pedales.gd` usa esa altura para apoyar la suela).
+- Con `estilo_toon = true`, `DanosCamioneta` cambia los materiales importados a sombreado *toon*, filtro anisotrópico para las texturas horneadas, brillo de orilla (`rim_toon`) y contorno negro (`contorno.gdshader`), excepto al vidrio y a las luces. Las piezas oscuras sin textura pierden el reflejo metálico para no verse azules.
+- **Humo:** las partículas usan una textura circular suave (`GradientTexture2D` radial) con rotación, turbulencia y curva de escala (nacen chicas, se inflan y siguen creciendo): bolitas de caricatura en vez de cuadros. Las chispas usan una versión pequeña y brillante.
+- La pista (`pista_prueba.tscn`) tiene SSAO, un poco más de contraste y saturación.
+- **Segunda ronda (`blender/camioneta_ajustes2.py`):** asientos acojinados (cojines y respaldos subdivididos e inflados, cuero rojizo gastado, pespuntes y botones de capitoné), cinta negra del volante pegada al aro, espejo retrovisor `TM_Espejo_Interior` azul claro brillante, portapapeles y brújula apoyados sobre el tablero (con patitas `ART_Portapapeles_Soporte`), bocina movida y más chica, salpicadera delantera sin la repisa cuadrada y `ART_Soportes_Estribo` uniendo los estribos al chasis. Respaldo previo: `blender/camioneta_respaldo_antes_ajustes2.blend`.
+- **Ruedas y salpicaderas:** `radio_rueda` = 0.49 (la llanta real con dibujo). `bajar_ruedas` = 0.12 cuelga las ruedas más abajo respecto a la carrocería, así en reposo la camioneta queda a la altura del modelo de Blender con cada llanta centrada en su salpicadera. Los arcos de las 4 salpicaderas se agrandaron (radio interno 0.53 → 0.57, ~8 cm de holgura) y las loderas traseras se movieron 8 cm hacia atrás. `_asentar_llantas()` apoya cada llanta en el punto de contacto con el piso, pero nunca la deja subir más de `subida_max_llanta` (0.05 m) sobre su lugar del modelo, para que al rebotar no atraviese la salpicadera. En golpes muy fuertes (caer de más de 1 m) la llanta puede verse metida en el piso un instante mientras la suspensión está a tope.
+- **Manijas:** cada puerta tiene solo la manija de arriba, junto a la ventana (se borró `ART_Manijas_Exterior`). Respaldo previo: `blender/camioneta_respaldo_antes_ajustes3.blend`. Prueba: `pruebas/prueba_ruedas.tscn` (caídas, frenón y reporte `reporte_ruedas.txt`).
 
 ## 8. Prueba automática
 
+`pruebas/prueba_ajustes.tscn` revisa lo de la segunda ronda: altura de las llantas, estribos, las tres cámaras de cabina (pedales mirando al frente y hacia abajo, conductor a oscuras y en modo debug, mapa y bocina), la paleta de señal, manejo W/S con reversa y el HUD con y sin ayuda (capturas `j*.png` y `reporte_ajustes.txt`).
+
+
 Abre `pruebas/prueba_camioneta.tscn` y ejecútala con F6. La camioneta:
 
-1. arranca en 2ª y acelera hacia el muro de la pista;
+1. acelera hacia el muro de la pista;
 2. toma capturas exteriores y de las 3 cabinas;
 3. fuerza la fase 3 del desgaste;
 4. reinicia con R y comprueba que todo vuelve a su lugar;
